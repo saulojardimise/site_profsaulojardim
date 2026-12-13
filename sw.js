@@ -1,7 +1,7 @@
 // Service worker: deixa instalar o site como app e abre as telas mais rápido.
 // Ao publicar uma versão nova, aumente o número abaixo.
 // Só mexe nos caches que começam com "sj-site" (o Board, no mesmo domínio, tem os dele).
-const CACHE = "sj-site-v2";
+const CACHE = "sj-site-v3";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/tokens.css", "assets/css/site.css",
