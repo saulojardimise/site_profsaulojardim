@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prof. Saulo Jardim · Economia</title>
+<meta name="claude:search" content="Página inicial do site de aulas de Economia de um professor, no visual Cobalto dinâmico. Mostra a aula do dia com slides, Colab e lista, avisos, indicadores do Banco Central e a grade de todas as aulas com busca.">
+<meta name="description" content="Aulas de Economia do Prof. Saulo Jardim: slides, Colab, listas e avisos.">
+<meta name="theme-color" content="#0A5CFF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="module" src="assets/js/pages/inicio.js"></script>
+</head>
+<body>
+<a class="sr-only" href="#conteudo">Pular para o conteúdo</a>
+<div class="demo" id="aviso-demo" hidden>Modo demonstração: as aulas abaixo são exemplos. Configure o Firebase em <code>assets/js/config.js</code>.</div>
+
+<header class="topo">
+  <div class="wrap">
+    <a class="marca" href="index.html" aria-label="Prof. Saulo Jardim, página inicial">
+      <svg viewBox="0 0 44 30" width="44" height="30" aria-hidden="true"><polygon points="12,0 24,0 12,30 0,30" fill="#0A5CFF"/><polygon points="32,0 44,0 32,30 20,30" fill="#0A5CFF"/></svg>
+      <span><span class="marca-nome">Prof. Saulo Jardim</span><span class="marca-sub">Ensino, pesquisa e inovação</span></span>
+    </a>
+    <nav class="menu" aria-label="Principal">
+      <a href="index.html" aria-current="page">Início</a>
+      <a href="aulas.html">Aulas</a>
+      <a href="sobre.html">Sobre</a>
+    </nav>
+    <a class="btn btn-principal btn-pequeno" href="aluno.html">
+      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+      <span class="txt-longo">Área do aluno</span><span class="txt-curto">Entrar</span>
+    </a>
+  </div>
+</header>
+
+<main id="conteudo">
+  <section class="hero">
+    <div class="curva curva-1" aria-hidden="true"></div>
+    <div class="curva curva-2" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="hero-texto">
+        <h1>Aprender abre <span class="destaque">novos caminhos.</span></h1>
+        <p>Economia, tecnologia e gestão com conteúdos de qualidade, trilhas claras e prática constante.</p>
+        <div class="acoes">
+          <a class="btn btn-principal" id="btn-aula-hoje" href="#aulas">
+            <span id="btn-aula-hoje-txt">Abrir aula de hoje</span>
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn btn-secundario" href="#aulas">Ver todas as aulas</a>
+        </div>
+      </div>
+
+      <article class="cartao aula-hoje" id="cartao-destaque" aria-live="polite">
+        <div class="aula-hoje-topo">
+          <span class="selo selo-cobalto" id="destaque-rotulo">AULA DE HOJE</span>
+          <span class="aula-hoje-data" id="destaque-data"></span>
+        </div>
+        <div id="destaque-corpo">
+          <div class="carregando" style="aspect-ratio:16/9"></div>
+          <div class="carregando" style="height:22px;width:70%;margin-top:16px"></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <div class="wrap faixa">
+    <section class="cartao avisos" aria-labelledby="t-avisos">
+      <h2 id="t-avisos">Avisos</h2>
+      <ul class="lista-avisos" id="lista-avisos">
+        <li><span class="carregando" style="height:20px;width:100%"></span></li>
+      </ul>
+    </section>
+
+    <section class="cartao-escuro economia" id="economia" aria-labelledby="t-economia" hidden>
+      <h2 id="t-economia">Economia hoje</h2>
+      <p class="sub">Últimos dados do Banco Central</p>
+      <div class="indicadores" id="indicadores"></div>
+    </section>
+  </div>
+
+  <section class="wrap secao-aulas" id="aulas" aria-labelledby="t-aulas">
+    <div class="secao-topo">
+      <h2 id="t-aulas">Todas as aulas</h2>
+      <label class="busca">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <span class="sr-only">Buscar aula</span>
+        <input type="search" id="busca" placeholder="Buscar aula ou tema" autocomplete="off">
+      </label>
+    </div>
+    <div class="grade" id="grade">
+      <div class="carregando" style="min-height:240px"></div>
+      <div class="carregando" style="min-height:240px"></div>
+      <div class="carregando" style="min-height:240px"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap">
+    <span class="nome">Prof. Saulo Jardim</span>
+    <a href="sobre.html#plano">Plano de ensino</a>
+    <a href="sobre.html#provas">Calendário de provas</a>
+    <a href="sobre.html#bibliografia">Bibliografia</a>
+    <a href="sobre.html#contato">Contato</a>
+  </div>
+</footer>
+</body>
+</html>

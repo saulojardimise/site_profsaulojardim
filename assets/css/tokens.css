@@ -1,0 +1,39 @@
+/* ============================================================
+   IDENTIDADE "COBALTO DINÂMICO" — cores, fonte, formas.
+   Mude aqui e o site inteiro acompanha.
+   ============================================================ */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+:root {
+  /* cores */
+  --cobalto:     #0A5CFF; /* principal: botões, links, destaques */
+  --cobalto-esc: #0A4FD9; /* hover e texto azul sobre fundo claro */
+  --azul-claro:  #5BC2F5; /* SÓ decoração (nunca texto sobre branco) */
+  --azul-palido: #A9D8FA; /* curvas do fundo */
+  --azul-nevoa:  #D6E9FF; /* curva de trás */
+  --gelo:        #EAF2FF; /* chips e botões secundários */
+  --marinho:     #0B3D6E; /* barra lateral, cartões escuros, capas */
+  --marinho-2:   #12508D; /* blocos dentro do cartão escuro */
+  --marinho-txt: #BFDDF7; /* texto suave sobre marinho */
+  --tinta:       #0B1B3A; /* texto principal e rodapé */
+  --texto-2:     #33435F;
+  --texto-3:     #4A5B78;
+  --fundo:       #F4F8FF;
+  --cartao:      #FFFFFF;
+  --linha:       #D6E3F5;
+  --trilho:      #E1EAF7;
+  --aviso-bg:    #FFF1D6; --aviso: #7A4A00;
+  --ok-bg:       #E3F5EA; --ok:    #0F6E3A;
+
+  /* tipografia */
+  --fonte: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* formas */
+  --r-cartao: 20px;
+  --r-capa:   12px;
+  --r-botao:  12px;
+  --r-pilula: 999px;
+  --sombra:   0 1px 2px rgba(11, 27, 58, .04);
+  --toque:    44px;
+  --largura:  1200px;
+}

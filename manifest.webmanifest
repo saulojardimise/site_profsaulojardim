@@ -1,0 +1,16 @@
+{
+  "name": "Prof. Saulo Jardim · Economia",
+  "short_name": "Prof. Saulo",
+  "description": "Aulas, materiais, notas e avisos de Economia.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F8FF",
+  "theme_color": "#0A5CFF",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
