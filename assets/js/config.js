@@ -12,7 +12,7 @@
 export const NOME_SITE = "Prof. Saulo Jardim";
 
 // E-mail Google do professor. Quem entrar com este e-mail vai para o painel do professor.
-export const PROFESSOR_EMAIL = "";
+export const PROFESSOR_EMAIL = "profsaulojardim@gmail.com";
 
 // Cole aqui o firebaseConfig (aguardando a decisão: mesmo projeto do Board ou projeto novo).
 export const FIREBASE_CONFIG = null;
