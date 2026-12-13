@@ -1,0 +1,187 @@
+/* ============================================================
+   ÁREA DO ALUNO, PAINEL E PÁGINA DA AULA
+   Computador: barra lateral marinho à esquerda.
+   Celular (até 900 px): barra de abas embaixo + topo com a conta.
+   ============================================================ */
+
+/* ---------- telas de entrada (login, cadastro, aguardando) ---------- */
+.tela-centro { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.cartao-entrada { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+.cartao-entrada h1 { font-size: 28px; }
+.cartao-entrada p { color: var(--texto-2); }
+.marca-centro { margin: 0 0 4px; }
+.btn-largo { width: 100%; }
+.nota-rodape { text-align: center; font-size: 15px; }
+.ajuda { font-size: 14px; color: var(--texto-3) !important; overflow-wrap: anywhere; }
+.erro { color: #A3261B !important; font-size: 15px; font-weight: 600; }
+.link { background: none; border: 0; padding: 10px; font: inherit; font-weight: 600; color: var(--cobalto-esc); cursor: pointer; min-height: 44px; }
+.link:hover { color: var(--marinho); }
+.btn:disabled { opacity: .6; cursor: progress; }
+
+.formulario { display: flex; flex-direction: column; gap: 14px; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 15px; }
+.campo input, .campo select {
+  font: inherit; font-size: 16px; font-weight: 500; color: var(--tinta); background: var(--cartao);
+  min-height: 48px; padding: 10px 14px; border: 1px solid #C9D8EE; border-radius: 12px; width: 100%;
+}
+.campo input:focus, .campo select:focus { outline: 0; border-color: var(--cobalto); box-shadow: 0 0 0 3px rgba(10, 92, 255, .15); }
+
+/* ---------- moldura ---------- */
+.pagina-area { background: var(--fundo); }
+.area { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+.area-topo { display: none; }
+.lateral {
+  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 28px;
+  background: var(--marinho); color: #fff; padding: 24px 14px;
+}
+.lateral .marca { color: #fff; padding: 0 6px; }
+.lateral .marca-sub { color: var(--marinho-txt); }
+.lateral .marca-nome { font-size: 16px; white-space: nowrap; }
+.lateral .foto-perfil { box-shadow: 0 0 0 2px var(--marinho), 0 0 0 4px var(--azul-claro); }
+.nav-aluno { display: flex; flex-direction: column; gap: 6px; }
+.nav-aluno a {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 11px 14px; border-radius: 12px;
+  color: #DCEBFF; font-weight: 600; font-size: 15px;
+}
+.nav-aluno a:hover { background: var(--marinho-2); color: #fff; }
+.nav-aluno a[aria-current="page"] { background: var(--cobalto); color: #fff; }
+.conta { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 6px 0; border-top: 1px solid rgba(255, 255, 255, .14); }
+.conta-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
+.conta .nome { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conta .turma { font-size: 12px; color: var(--marinho-txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
+.avatar-letra { display: grid; place-items: center; background: var(--gelo); color: var(--cobalto-esc); font-weight: 800; font-size: 15px; }
+.btn-icone {
+  flex: 0 0 auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px;
+  background: transparent; border: 0; color: #DCEBFF; cursor: pointer;
+}
+.btn-icone:hover { background: var(--marinho-2); color: #fff; }
+
+.area-main { min-width: 0; padding: 32px 24px 48px; }
+.area-wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+
+/* ---------- conteúdo ---------- */
+.saudacao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.saudacao h1 { font-size: 36px; }
+.saudacao p { margin-top: 4px; color: var(--texto-3); }
+.selo-gelo { background: var(--gelo); color: var(--cobalto-esc); }
+.selo-grande { font-size: 14px; padding: 8px 14px; }
+a.selo-gelo:hover { background: #DCE9FF; color: var(--cobalto-esc); }
+.selo-atraso { background: #FDE4E1; color: #A3261B; }
+
+.linha { display: flex; flex-wrap: wrap; gap: 24px; }
+.linha > .cartao { flex: 1 1 260px; min-width: 0; }
+.linha > .cartao-largo { flex: 2 1 420px; }
+.cartao h2 { font-size: 20px; }
+.cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.cartao > h2:first-child { margin-bottom: 14px; }
+.link-mais { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 15px; }
+.legenda { font-size: 14px; color: var(--texto-3); }
+
+.cartao-aula { display: flex; flex-wrap: wrap; gap: 20px; padding: 22px; }
+.cartao-aula .capa-link { flex: 1 1 200px; display: block; }
+.cartao-aula .capa .titulo { font-size: 18px; }
+.cartao-aula-txt { flex: 1 1 220px; min-width: 0; }
+.titulo-aula { margin-top: 6px; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
+.titulo-aula a { color: var(--tinta); }
+.titulo-aula a:hover { color: var(--cobalto-esc); }
+.cartao-aula-txt .legenda { margin-top: 6px; }
+.acoes-compactas { margin-top: 16px; gap: 8px; }
+
+.nota-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.nota-nome { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.nota { flex: 0 0 auto; background: var(--gelo); color: var(--cobalto-esc); font-weight: 800; font-size: 24px; line-height: 1.2; padding: 8px 14px; border-radius: var(--r-pilula); }
+.aviso-texto { font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.cartao .legenda + .legenda { margin-top: 0; }
+
+.lista-ativ, .lista-notas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ativ { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px; border-radius: 14px; background: var(--fundo); scroll-margin: 100px; }
+.ativ.destacado { box-shadow: inset 0 0 0 2px var(--cobalto); }
+.ativ-txt { flex: 1 1 260px; min-width: 0; }
+.ativ-titulo { font-weight: 800; font-size: 17px; overflow-wrap: anywhere; }
+.ativ .legenda { margin-top: 4px; }
+.ativ-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.lista-notas li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: 14px; background: var(--fundo); }
+
+.barras { display: flex; flex-direction: column; gap: 18px; }
+.barra-topo { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 15px; }
+.barra { height: 10px; background: var(--trilho); border-radius: var(--r-pilula); margin: 8px 0 6px; overflow: hidden; }
+.barra span { display: block; height: 100%; background: var(--cobalto); border-radius: var(--r-pilula); }
+
+/* cartões de aula com rodapé (aluno-aulas) */
+.card-aula .card-link { display: flex; flex-direction: column; color: var(--tinta); flex: 1; }
+.card-aula .card-link:hover { color: var(--tinta); }
+.card-pe { padding: 0 16px 16px; }
+.btn-vista {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 10px;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; border: 0;
+  background: var(--gelo); color: var(--cobalto-esc);
+}
+.btn-vista .icone { width: 18px; height: 18px; opacity: .35; }
+.btn-vista[aria-pressed="true"] { background: var(--ok-bg); color: var(--ok); }
+.btn-vista[aria-pressed="true"] .icone { opacity: 1; }
+article.card-aula:hover { transform: none; }
+
+.toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; background: var(--tinta); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 600; max-width: calc(100% - 32px); }
+
+/* ---------- página da aula ---------- */
+.pagina-interna { padding-top: 32px; padding-bottom: 64px; }
+.pagina-interna .secao-topo h1 { font-size: 34px; }
+.aula-pagina { max-width: 980px; }
+.voltar { margin-bottom: 16px; }
+.voltar a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.aula-titulo { margin-top: 6px; font-size: 40px; letter-spacing: -0.03em; }
+.aula-info { margin-top: 8px; font-size: 15px; }
+.aula-desc { margin-top: 16px; font-size: 17px; color: var(--texto-2); white-space: pre-line; max-width: 70ch; }
+.aula-pagina > .chips { margin-top: 20px; }
+.board-bloco { margin-top: 32px; }
+.board-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.board-topo h2 { font-size: 22px; margin-right: auto; }
+.board-frame { display: block; width: 100%; height: 760px; border: 1px solid var(--linha); border-radius: 12px; background: #fff; }
+
+/* ---------- celular ---------- */
+@media (max-width: 900px) {
+  .area { display: block; padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .area-topo {
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px;
+    background: var(--cartao); border-bottom: 1px solid var(--trilho); padding: 8px 16px;
+    padding-top: calc(8px + env(safe-area-inset-top));
+  }
+  .area-topo .marca { margin-right: auto; gap: 10px; }
+  .area-topo .marca-nome { font-size: 16px; }
+  .area-topo .foto-perfil { width: 36px; height: 36px; }
+  .btn-avatar { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; padding: 0; border-radius: 50%; cursor: pointer; }
+  .menu-conta {
+    position: absolute; right: 12px; top: calc(100% + 6px); width: min(280px, calc(100vw - 24px));
+    background: var(--cartao); border: 1px solid var(--linha); border-radius: 16px; padding: 16px;
+    box-shadow: 0 12px 32px rgba(11, 27, 58, .14); display: flex; flex-direction: column; gap: 4px;
+  }
+  .menu-conta .nome { font-weight: 800; }
+  .menu-conta .email { font-size: 14px; color: var(--texto-3); overflow-wrap: anywhere; margin-bottom: 10px; }
+  .lateral {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: auto; z-index: 20;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 0;
+  }
+  .lateral .marca, .lateral .conta { display: none; }
+  .nav-aluno { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .nav-aluno a {
+    flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 2px;
+    font-size: 12px; color: #C9DDF2; border-radius: 10px; text-align: center;
+  }
+  .nav-aluno a .icone { width: 22px; height: 22px; }
+  .nav-aluno a[aria-current="page"] { background: transparent; color: #fff; font-weight: 700; }
+  .nav-aluno a[aria-current="page"] .icone { color: var(--azul-claro); }
+  .area-main { padding: 20px 16px 32px; }
+  .area-wrap { gap: 16px; }
+  .saudacao h1 { font-size: 28px; }
+  .cartao-aula { padding: 16px; gap: 14px; }
+  .cartao-aula .capa { aspect-ratio: 16 / 7; }
+  .titulo-aula { font-size: 18px; }
+  .acoes-compactas .btn { flex: 1 1 0; }
+  .ativ-acoes { width: 100%; }
+  .ativ-acoes .btn { flex: 1 1 0; }
+  .aula-titulo { font-size: 30px; }
+  .board-frame { height: 70vh; min-height: 420px; }
+  .board-topo .btn { width: 100%; }
+}
+@media (min-width: 901px) { .btn-avatar, .menu-conta { display: none !important; } }

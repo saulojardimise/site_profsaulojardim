@@ -107,13 +107,15 @@ service cloud.firestore {
       allow delete: if professor();
     }
 
-    // ---------- progresso (o próprio aluno marca as aulas vistas) ----------
+    // ---------- progresso (o próprio aluno marca aulas vistas e atividades entregues) ----------
     match /progresso/{uid} {
       allow read: if professor() || (logado() && request.auth.uid == uid);
       allow create, update: if aprovado() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['aulasVistas', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['aulasVistas', 'feitas', 'atualizado_em'])
         && request.resource.data.aulasVistas is map
-        && request.resource.data.aulasVistas.size() <= 500;
+        && request.resource.data.aulasVistas.size() <= 500
+        && (!('feitas' in request.resource.data)
+            || (request.resource.data.feitas is map && request.resource.data.feitas.size() <= 500));
       allow delete: if professor();
     }
   }

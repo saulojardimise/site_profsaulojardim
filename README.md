@@ -5,7 +5,7 @@ HTML, CSS e JavaScript puros, hospedado no GitHub Pages, com Firebase (plano gra
 
 Endereço depois de publicado: **https://saulojardimise.github.io/site_profsaulojardim/**
 
-> Em construção. Etapa atual: identidade visual, página inicial e regras do banco.
+> Em construção. Pronto: página inicial, aulas, página da aula e área do aluno. Próximo: painel do professor.
 
 ## Como colocar no ar
 
@@ -39,5 +39,21 @@ Firebase → **Firestore Database** → aba **Regras** → apague o que estiver 
 | `assets/js/lib/dados.js` | lê aulas e avisos públicos |
 | `assets/js/lib/bcb.js` | "Economia hoje" (API do Banco Central) |
 | `assets/js/lib/ui.js` | datas, ícones e cartões |
+| `aulas.html` · `aula.html` | todas as aulas; uma aula com materiais e o Board incorporado |
+| `aluno.html` · `aluno-aulas.html` · `aluno-atividades.html` · `aluno-notas.html` | área do aluno |
+| `prof.html` | painel do professor (em construção) |
+| `assets/css/area.css` | área do aluno: barra lateral no computador, abas embaixo no celular |
+| `assets/js/lib/auth.js` | login com Google |
+| `assets/js/lib/aluno-shell.js` | confere login e cadastro e desenha a moldura da área do aluno |
+| `assets/js/lib/aluno-dados.js` | turmas, aulas da turma, avisos, notas e progresso do aluno |
 | `manifest.webmanifest` · `sw.js` | instalar no celular (PWA) |
 | `firestore.rules` · `regras-firestore.txt` | quem pode ler e escrever o quê no banco |
+
+## Enquanto o painel do professor não fica pronto
+
+Dá para testar a área do aluno direto no console do Firebase (**Firestore Database → Dados**):
+
+1. **Criar uma turma:** **Iniciar coleção** → `turmas` → ID automático → campos `nome` (texto, ex.: `Introdução à Economia · Noite`), `semestre` (texto), `disciplina` (texto) e `ativa` (booleano, `true`).
+2. **Aprovar um aluno:** depois que ele se cadastrar no site, abra `alunos` → o documento dele → mude `status` de `pendente` para `aprovado`.
+
+**Atividades (versão 1):** um material de aula que tenha o campo `prazo` (data `AAAA-MM-DD`) vira atividade para o aluno, com "Faltam N dias" e o botão "Marcar como entregue".

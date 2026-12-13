@@ -183,3 +183,8 @@ p { margin: 0; }
   .indicador { padding: 12px 10px; }
   .indicador .valor { font-size: 17px; }
 }
+
+/* páginas internas públicas (aulas.html) */
+.pagina-interna { padding-top: 32px; padding-bottom: 64px; }
+.pagina-interna .secao-topo h1 { font-size: 34px; }
+@media (max-width: 720px) { .pagina-interna .secao-topo h1 { font-size: 28px; } }

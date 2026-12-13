@@ -73,3 +73,17 @@ export function registrarSW() {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 }
+
+// ---------- área do aluno ----------
+/** Selo de prazo: "Faltam N dias", "Vence hoje", "Atrasada" ou "Entregue". */
+export function seloPrazo(at) {
+  if (at.entregue) return '<span class="selo selo-ok">Entregue</span>';
+  if (at.dias < 0) return '<span class="selo selo-atraso">Atrasada</span>';
+  if (at.dias === 0) return '<span class="selo selo-aviso">Vence hoje</span>';
+  if (at.dias === 1) return '<span class="selo selo-aviso">Falta 1 dia</span>';
+  return `<span class="selo selo-aviso">Faltam ${at.dias} dias</span>`;
+}
+/** 8.5 → "8,5" */
+export const formatarNota = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "–");
+/** Primeiro material do tipo pedido. */
+export const material = (aula, tipo) => (aula?.materiais || []).find((m) => m?.tipo === tipo);
