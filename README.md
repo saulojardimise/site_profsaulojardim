@@ -5,8 +5,7 @@ HTML, CSS e JavaScript puros, hospedado no GitHub Pages, com Firebase (plano gra
 
 Endereço depois de publicado: **https://saulojardimise.github.io/site_profsaulojardim/**
 
-> Em construção. Etapa atual: identidade visual e página inicial.
-> Enquanto `assets/js/config.js` não tiver os dados do Firebase, o site roda em **modo demonstração** (aulas de exemplo).
+> Em construção. Etapa atual: identidade visual, página inicial e regras do banco.
 
 ## Como colocar no ar
 
@@ -24,8 +23,9 @@ No GitHub, abra o repositório → **Settings** → **Pages** → em *Branch*, e
 2. Copie os valores de `firebaseConfig`.
 3. No GitHub, abra `assets/js/config.js` → lápis → cole os valores em `FIREBASE_CONFIG` e o seu e-mail em `PROFESSOR_EMAIL` → **Commit changes**.
 
-### 4. Regras de segurança
-Virão no arquivo `firestore.rules` (e em .txt para copiar e colar) na próxima etapa.
+### 4. Publicar as regras de segurança
+Firebase → **Firestore Database** → aba **Regras** → apague o que estiver lá → cole todo o conteúdo de [`regras-firestore.txt`](regras-firestore.txt) → **Publicar**.
+(É o mesmo conteúdo de `firestore.rules`.) O e-mail do professor está escrito nas regras e em `assets/js/config.js`: se um dia mudar, troque nos dois.
 
 ## Arquivos
 
@@ -40,3 +40,4 @@ Virão no arquivo `firestore.rules` (e em .txt para copiar e colar) na próxima 
 | `assets/js/lib/bcb.js` | "Economia hoje" (API do Banco Central) |
 | `assets/js/lib/ui.js` | datas, ícones e cartões |
 | `manifest.webmanifest` · `sw.js` | instalar no celular (PWA) |
+| `firestore.rules` · `regras-firestore.txt` | quem pode ler e escrever o quê no banco |

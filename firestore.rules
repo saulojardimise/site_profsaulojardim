@@ -1,0 +1,120 @@
+rules_version = '2';
+// ============================================================
+// REGRAS DO SITE DO PROF. SAULO JARDIM — quem pode ler e escrever o quê.
+// • Professor = quem entrou com o Google usando o e-mail abaixo (e-mail verificado).
+//   Ele lê e escreve tudo. Para trocar de professor, mude o e-mail em professor()
+//   e também em assets/js/config.js.
+// • Público (sem login): vê aulas publicadas e avisos para "todas".
+// • Aluno: entra com Google, cria o próprio cadastro como "pendente".
+//   Depois que o professor aprova, vê avisos da turma, as próprias notas e o próprio progresso.
+// Como publicar: Firebase console → Firestore Database → Regras →
+//   apague tudo, cole este arquivo inteiro → Publicar.
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- quem é quem ----------
+    function logado() { return request.auth != null; }
+    function professor() {
+      return logado()
+        && request.auth.token.email == 'profsaulojardim@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function meuCadastro() { return get(/databases/$(database)/documents/alunos/$(request.auth.uid)).data; }
+    function aprovado() {
+      return logado()
+        && exists(/databases/$(database)/documents/alunos/$(request.auth.uid))
+        && meuCadastro().status == 'aprovado';
+    }
+
+    // ---------- conferência de dados ----------
+    function texto(v, max) { return v is string && v.size() <= max; }
+    function textoOpc(d, campo, max) { return !(campo in d) || texto(d[campo], max); }
+    function soMudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
+
+    // ---------- configuração do site (só o professor muda) ----------
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if professor();
+    }
+
+    // ---------- turmas ----------
+    match /turmas/{id} {
+      allow read: if logado();
+      allow write: if professor()
+        && request.resource.data.keys().hasOnly(['nome', 'semestre', 'disciplina', 'ativa', 'criado_em'])
+        && texto(request.resource.data.nome, 80)
+        && textoOpc(request.resource.data, 'semestre', 20)
+        && textoOpc(request.resource.data, 'disciplina', 120);
+      allow delete: if professor();
+    }
+
+    // ---------- alunos (cadastro) ----------
+    match /alunos/{uid} {
+      allow read: if professor() || (logado() && request.auth.uid == uid);
+      // o aluno cria o próprio cadastro, sempre "pendente"
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'foto', 'turma', 'status', 'criado_em'])
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.email == request.auth.token.email
+        && texto(request.resource.data.nome, 80)
+        && texto(request.resource.data.turma, 60)
+        && textoOpc(request.resource.data, 'foto', 500);
+      // o aluno só pode mudar nome e foto; status e turma, só o professor
+      allow update: if professor()
+        || (logado() && request.auth.uid == uid
+            && soMudou(['nome', 'foto'])
+            && texto(request.resource.data.nome, 80)
+            && textoOpc(request.resource.data, 'foto', 500));
+      allow delete: if professor();
+    }
+
+    // ---------- aulas ----------
+    match /aulas/{id} {
+      allow read: if resource.data.status == 'publicada' || professor();
+      allow create, update: if professor()
+        && request.resource.data.keys().hasOnly(['turma', 'disciplina', 'numero', 'titulo', 'descricao', 'data', 'hora', 'status',
+                                                 'cor', 'capa', 'materiais', 'criado_em', 'atualizado_em'])
+        && request.resource.data.status in ['rascunho', 'publicada']
+        && texto(request.resource.data.titulo, 160)
+        && textoOpc(request.resource.data, 'descricao', 5000)
+        && textoOpc(request.resource.data, 'disciplina', 120)
+        && textoOpc(request.resource.data, 'capa', 300000)
+        && (!('materiais' in request.resource.data)
+            || (request.resource.data.materiais is list && request.resource.data.materiais.size() <= 30));
+      allow delete: if professor();
+    }
+
+    // ---------- avisos ----------
+    match /avisos/{id} {
+      allow read: if resource.data.turma == 'todas'
+        || professor()
+        || (aprovado() && resource.data.turma == meuCadastro().turma);
+      allow create, update: if professor()
+        && request.resource.data.keys().hasOnly(['turma', 'texto', 'data', 'criado_em'])
+        && texto(request.resource.data.texto, 2000)
+        && texto(request.resource.data.turma, 60);
+      allow delete: if professor();
+    }
+
+    // ---------- notas (lançadas pelo professor) ----------
+    match /notas/{id} {
+      allow read: if professor() || (aprovado() && resource.data.aluno == request.auth.uid);
+      allow create, update: if professor()
+        && request.resource.data.keys().hasOnly(['aluno', 'turma', 'atividade', 'valor', 'data', 'criado_em'])
+        && texto(request.resource.data.atividade, 160)
+        && request.resource.data.valor is number;
+      allow delete: if professor();
+    }
+
+    // ---------- progresso (o próprio aluno marca as aulas vistas) ----------
+    match /progresso/{uid} {
+      allow read: if professor() || (logado() && request.auth.uid == uid);
+      allow create, update: if aprovado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['aulasVistas', 'atualizado_em'])
+        && request.resource.data.aulasVistas is map
+        && request.resource.data.aulasVistas.size() <= 500;
+      allow delete: if professor();
+    }
+  }
+}
