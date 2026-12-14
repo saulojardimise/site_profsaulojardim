@@ -40,9 +40,9 @@ Firebase → **Firestore Database** → aba **Regras** → apague o que estiver 
 | `assets/js/lib/bcb.js` | "Economia hoje" (API do Banco Central) |
 | `assets/js/lib/ui.js` | datas, ícones e cartões |
 | `aulas.html` · `aula.html` | todas as aulas; uma aula com materiais e o Board incorporado |
-| `aluno.html` · `aluno-aulas.html` · `aluno-atividades.html` · `aluno-notas.html` | área do aluno |
+| `aluno.html` · `aluno-aulas.html` · `aluno-atividades.html` · `aluno-anotacoes.html` · `aluno-notas.html` · `aluno-avisos.html` · `aluno-perfil.html` | área do aluno: início, minhas aulas, atividades, minhas anotações, notas e feedbacks, avisos, meu perfil |
 | `prof.html` | painel do professor (em construção) |
-| `assets/css/area.css` | área do aluno: barra lateral no computador, abas embaixo no celular |
+| `assets/css/area.css` | área do aluno: barra lateral no computador; no celular, abas embaixo (Início, Aulas, Atividades, Notas, Mais) |
 | `assets/js/lib/auth.js` | login com Google |
 | `assets/js/lib/aluno-shell.js` | confere login e cadastro e desenha a moldura da área do aluno |
 | `assets/js/lib/aluno-dados.js` | turmas, aulas da turma, avisos, notas e progresso do aluno |

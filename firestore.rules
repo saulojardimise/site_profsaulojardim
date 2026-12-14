@@ -99,18 +99,20 @@ service cloud.firestore {
         || professor()
         || (aprovado() && resource.data.turma == meuCadastro().turma);
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['turma', 'texto', 'data', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['turma', 'titulo', 'texto', 'data', 'criado_em'])
+        && textoOpc(request.resource.data, 'titulo', 120)
         && texto(request.resource.data.texto, 2000)
         && texto(request.resource.data.turma, 60);
       allow delete: if professor();
     }
 
-    // ---------- notas (lançadas pelo professor) ----------
+    // ---------- notas e feedbacks (lançados pelo professor) ----------
     match /notas/{id} {
       allow read: if professor() || (aprovado() && resource.data.aluno == request.auth.uid);
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['aluno', 'turma', 'atividade', 'valor', 'data', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['aluno', 'turma', 'atividade', 'valor', 'feedback', 'data', 'criado_em'])
         && texto(request.resource.data.atividade, 160)
+        && textoOpc(request.resource.data, 'feedback', 4000)
         && request.resource.data.valor is number;
       allow delete: if professor();
     }
@@ -125,6 +127,16 @@ service cloud.firestore {
         && (!('feitas' in request.resource.data)
             || (request.resource.data.feitas is map && request.resource.data.feitas.size() <= 500));
       allow delete: if professor();
+    }
+
+    // ---------- minhas anotações (particulares: só o próprio aluno lê e escreve) ----------
+    match /anotacoes/{uid}/itens/{id} {
+      allow read, delete: if logado() && request.auth.uid == uid;
+      allow create, update: if aprovado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['titulo', 'texto', 'aula', 'criado', 'atualizado'])
+        && textoOpc(request.resource.data, 'titulo', 120)
+        && texto(request.resource.data.texto, 20000)
+        && textoOpc(request.resource.data, 'aula', 60);
     }
   }
 }

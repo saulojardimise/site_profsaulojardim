@@ -13,6 +13,27 @@ const deISO = (iso) => { const [a, m, d] = String(iso).split("-").map(Number); r
 export const somaDias = (iso, n) => { const d = deISO(iso); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "2026-03-18" → "18 de março" */
+export function dataLonga(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(iso || ""))) return "";
+  const d = deISO(String(iso).slice(0, 10));
+  return `${d.getDate()} de ${MESES_LONGOS[d.getMonth()]}`;
+}
+/** "Hoje", "Ontem" ou "Qua, 18 de mar" */
+export function dataRelativa(iso) {
+  const dia = String(iso || "").slice(0, 10), h = hojeISO();
+  if (dia === h) return "Hoje";
+  if (dia === somaDias(h, -1)) return "Ontem";
+  if (dia === somaDias(h, 1)) return "Amanhã";
+  return dataCurta(dia);
+}
+/** "Ana Beatriz Souza" → "AS" */
+export function iniciais(nome) {
+  const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return "?";
+  return ((p[0][0] || "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
+}
 /** "2026-03-18" → "Qua, 18 de mar" */
 export function dataCurta(iso) {
   if (!/^\d{4}-\d{2}-\d{2}/.test(String(iso || ""))) return "";
@@ -30,6 +51,22 @@ const PATHS = {
   seta: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   pessoa: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  aulas: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
+  atividades: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/>',
+  anotacoes: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M8 8h6M8 12h4"/><path d="M18.4 12.6a1.9 1.9 0 0 1 2.7 2.7L16 20.4 13 21l.6-3z"/>',
+  notas: '<path d="M4 20h16"/><rect x="5" y="12" width="3" height="6" rx=".5"/><rect x="10.5" y="8" width="3" height="10" rx=".5"/><rect x="16" y="4" width="3" height="14" rx=".5"/>',
+  avisos: '<path d="M18 8a3 3 0 0 1 0 6"/><path d="M10 8v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-5"/><path d="M12 8l4.6-3.8A.9.9 0 0 1 18 5v12a.9.9 0 0 1-1.4.8L12 14H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h8"/>',
+  perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  sair: '<path d="M14 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/><path d="M9 12h12l-3-3M18 15l3-3"/>',
+  sino: '<path d="M10 5a2 2 0 1 1 4 0 7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>',
+  mais: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  calendario: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/>',
+  chevron: '<path d="M9 6l6 6-6 6"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+  lixo: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  lapis: '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3"/><path d="M13.5 6.5l3 3"/>',
 };
 export const icone = (nome, cls = "icone") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[nome] || ""}</svg>`;
 
@@ -87,3 +124,12 @@ export function seloPrazo(at) {
 export const formatarNota = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : "–");
 /** Primeiro material do tipo pedido. */
 export const material = (aula, tipo) => (aula?.materiais || []).find((m) => m?.tipo === tipo);
+
+/** Título e texto de um aviso (o título é opcional: usa a primeira linha). */
+export function partesAviso(a) {
+  const texto = String(a.texto || "").trim();
+  if (a.titulo) return { titulo: a.titulo, corpo: texto };
+  const [primeira, ...resto] = texto.split("\n");
+  return { titulo: primeira, corpo: resto.join("\n").trim() };
+}
+

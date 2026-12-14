@@ -104,3 +104,33 @@ export function atividadesDasAulas(aulas, feitas = {}) {
   }
   return itens.sort((x, y) => Number(x.entregue) - Number(y.entregue) || x.prazo.localeCompare(y.prazo));
 }
+
+// ---------- perfil ----------
+export async function atualizarNome(uid, nome) {
+  const { db, fs } = await fb();
+  await fs.updateDoc(fs.doc(db, "alunos", uid), { nome: String(nome).trim().slice(0, 80) });
+}
+
+// ---------- minhas anotações (só o próprio aluno lê e escreve) ----------
+const colAnot = (fs, db, uid) => fs.collection(db, "anotacoes", uid, "itens");
+
+export async function minhasAnotacoes(uid) {
+  const { db, fs } = await fb();
+  const snap = await fs.getDocs(colAnot(fs, db, uid));
+  return lista(snap).sort((a, b) => String(b.atualizado || "").localeCompare(String(a.atualizado || "")));
+}
+
+/** Cria (sem id) ou atualiza (com id) uma anotação. */
+export async function salvarAnotacao(uid, { id, titulo, texto, aula }) {
+  const { db, fs } = await fb();
+  const agora = new Date().toISOString();
+  const dados = { titulo: String(titulo || "").trim().slice(0, 120), texto: String(texto || "").slice(0, 20000), aula: String(aula || "").slice(0, 60), atualizado: agora };
+  if (id) { await fs.setDoc(fs.doc(db, "anotacoes", uid, "itens", id), dados, { merge: true }); return id; }
+  const r = await fs.addDoc(colAnot(fs, db, uid), { ...dados, criado: agora });
+  return r.id;
+}
+
+export async function apagarAnotacao(uid, id) {
+  const { db, fs } = await fb();
+  await fs.deleteDoc(fs.doc(db, "anotacoes", uid, "itens", id));
+}

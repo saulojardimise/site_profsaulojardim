@@ -1,31 +1,40 @@
 // Moldura da área do aluno: confere login e cadastro, mostra a tela certa
-// (entrar, cadastro, aguardando, recusado) e, para aluno aprovado, desenha a
-// barra lateral (computador) / abas embaixo (celular) e chama a página.
+// (entrar, e-mail não institucional, cadastro, aguardando, recusado) e, para o
+// aluno aprovado, desenha a barra lateral (computador) ou as abas (celular),
+// o topo com caminho, sino e iniciais, e chama a página.
 import { modoDemo } from "./firebase.js";
 import { observarUsuario, entrarComGoogle, sair, ehProfessor, erroLogin, emailInstitucional, listaDominios } from "./auth.js";
-import { meuCadastro, criarCadastro, turmasAtivas, turma as lerTurma } from "./aluno-dados.js";
-import { esc, registrarSW } from "./ui.js";
+import { meuCadastro, criarCadastro, turmasAtivas, turma as lerTurma, aulasDaTurma, meuProgresso, avisosDaTurma, atividadesDasAulas } from "./aluno-dados.js";
+import { esc, icone, iniciais, registrarSW } from "./ui.js";
 
-const ICONES = {
-  inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  aulas: '<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>',
-  atividades: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/>',
-  notas: '<path d="M5 20v-6M10 20V10M15 20V6M20 20V3"/>',
-  sair: '<path d="M14 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2M9 12h12l-3-3M18 15l3-3"/>',
-};
-const ic = (n, cls = "icone") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 const PAGINAS = [
   { id: "inicio", rotulo: "Início", href: "aluno.html" },
-  { id: "aulas", rotulo: "Aulas", href: "aluno-aulas.html" },
+  { id: "aulas", rotulo: "Minhas aulas", curto: "Aulas", href: "aluno-aulas.html" },
   { id: "atividades", rotulo: "Atividades", href: "aluno-atividades.html" },
-  { id: "notas", rotulo: "Notas", href: "aluno-notas.html" },
+  { id: "anotacoes", rotulo: "Minhas anotações", curto: "Anotações", href: "aluno-anotacoes.html" },
+  { id: "notas", rotulo: "Notas e feedbacks", curto: "Notas", href: "aluno-notas.html" },
+  { id: "avisos", rotulo: "Avisos", href: "aluno-avisos.html" },
 ];
+const NAS_ABAS = ["inicio", "aulas", "atividades", "notas"]; // o resto fica em "Mais" no celular
 const FOTO_PROF = "assets/img/saulo-perfil.jpg";
+const CHAVE_VISTO = "sj-avisos-visto";
 
 export const primeiroNome = (nome) => String(nome || "").trim().split(/\s+/)[0] || "";
 
+/** Marca os avisos como lidos (apaga o ponto do sino). */
+export function marcarAvisosLidos(avisos) {
+  const ultimo = avisos.map((a) => String(a.data || "")).sort().pop();
+  if (ultimo) try { localStorage.setItem(CHAVE_VISTO, ultimo); } catch { /* ok */ }
+  document.querySelectorAll(".sino-ponto").forEach((e) => e.remove());
+}
+
+/** Atualiza o número de pendências na barra lateral e nas abas. */
+export function atualizarContador(n) {
+  document.querySelectorAll("[data-contador]").forEach((el) => { el.textContent = n; el.hidden = !n; });
+}
+
 /**
- * @param {string} pagina  "inicio" | "aulas" | "atividades" | "notas"
+ * @param {string} pagina  id em PAGINAS, ou "perfil"
  * @param {(ctx, main: HTMLElement) => Promise<void>} render
  */
 export function areaAluno(pagina, render) {
@@ -44,11 +53,23 @@ export function areaAluno(pagina, render) {
       const aluno = await meuCadastro(user.uid);
       if (vez !== atual) return;
       if (!aluno) return telaCadastro(app, user);
-      if (aluno.status === "pendente") return telaAviso(app, "Cadastro enviado", `Seu cadastro está aguardando aprovação do professor. Assim que ele aprovar, esta página mostra a sua área de estudos.`, user);
+      if (aluno.status === "pendente") return telaAviso(app, "Cadastro enviado", "Seu cadastro está aguardando aprovação do professor. Assim que ele aprovar, esta página mostra a sua área de estudos.", user);
       if (aluno.status !== "aprovado") return telaAviso(app, "Cadastro não aprovado", "Seu cadastro não foi aprovado. Se achar que é um engano, fale com o professor.", user);
 
-      const t = await lerTurma(aluno.turma).catch(() => null);
-      const ctx = { user, aluno, turma: t, nome: primeiroNome(aluno.nome || user.displayName) };
+      // dados que várias páginas usam: carregados uma vez só
+      const falha = (v) => (e) => { console.error(e); return v; };
+      const [t, aulas, progresso, avisos] = await Promise.all([
+        lerTurma(aluno.turma).catch(falha(null)),
+        aulasDaTurma(aluno.turma).catch(falha([])),
+        meuProgresso(user.uid).catch(falha({ aulasVistas: {}, feitas: {} })),
+        avisosDaTurma(aluno.turma, 30).catch(falha([])),
+      ]);
+      if (vez !== atual) return;
+      const ctx = {
+        user, aluno, turma: t, aulas, progresso, avisos,
+        nome: primeiroNome(aluno.nome || user.displayName),
+        atividades: () => atividadesDasAulas(aulas, progresso.feitas),
+      };
       const main = moldura(app, pagina, ctx);
       await render(ctx, main);
     } catch (e) {
@@ -161,34 +182,60 @@ function telaAviso(app, titulo, texto, user) {
 
 // ---------- moldura do aluno aprovado ----------
 function moldura(app, pagina, ctx) {
-  const foto = ctx.user.photoURL
-    ? `<img class="avatar" src="${esc(ctx.user.photoURL)}" alt="" referrerpolicy="no-referrer" width="36" height="36">`
-    : `<span class="avatar avatar-letra" aria-hidden="true">${esc((ctx.nome[0] || "A").toUpperCase())}</span>`;
-  const nav = PAGINAS.map((p) => `<a href="${p.href}"${p.id === pagina ? ' aria-current="page"' : ""}>${ic(p.id)}<span>${p.rotulo}</span></a>`).join("");
+  const pend = ctx.atividades().filter((a) => !a.entregue).length;
+  let visto = ""; try { visto = localStorage.getItem(CHAVE_VISTO) || ""; } catch { /* ok */ }
+  const novos = ctx.avisos.some((a) => String(a.data || "") > visto);
+  const atualP = PAGINAS.find((p) => p.id === pagina);
+  const tituloPag = atualP?.rotulo || (pagina === "perfil" ? "Meu perfil" : "");
+  const contador = (id) => id === "atividades" ? `<span class="contador" data-contador${pend ? "" : " hidden"}>${pend}</span>` : "";
+  const item = (p) => `<a href="${p.href}"${p.id === pagina ? ' aria-current="page"' : ""}>${icone(p.id)}<span class="txt">${p.rotulo}</span>${contador(p.id)}</a>`;
+  const aba = (p) => `<a href="${p.href}"${p.id === pagina ? ' aria-current="page"' : ""}><span class="aba-ic">${icone(p.id)}${contador(p.id)}</span><span>${p.curto || p.rotulo}</span></a>`;
+  const noMais = PAGINAS.filter((p) => !NAS_ABAS.includes(p.id));
+  const maisAtivo = noMais.some((p) => p.id === pagina) || pagina === "perfil";
+
   app.innerHTML = `
     <div class="area">
-      <header class="area-topo">
-        <a class="marca" href="index.html"><img class="foto-perfil" src="${FOTO_PROF}" width="40" height="40" alt=""><span class="marca-nome">Prof. Saulo Jardim</span></a>
-        <button class="btn-avatar" type="button" id="btn-conta" aria-haspopup="true" aria-expanded="false" aria-label="Minha conta">${foto}</button>
-        <div class="menu-conta" id="menu-conta" hidden>
-          <p class="nome">${esc(ctx.aluno.nome)}</p><p class="email">${esc(ctx.user.email)}</p>
-          <button class="btn btn-gelo btn-pequeno" type="button" data-sair>${ic("sair")}Sair</button>
-        </div>
-      </header>
       <aside class="lateral">
-        <a class="marca" href="index.html"><img class="foto-perfil" src="${FOTO_PROF}" width="40" height="40" alt=""><span><span class="marca-nome">Prof. Saulo Jardim</span><span class="marca-sub">Área do aluno</span></span></a>
-        <nav class="nav-aluno" aria-label="Área do aluno">${nav}</nav>
-        <div class="conta">
-          ${foto}
-          <span class="conta-txt"><span class="nome">${esc(ctx.aluno.nome)}</span><span class="turma">${esc(ctx.turma?.nome || "Turma a definir")}</span></span>
-          <button class="btn-icone" type="button" data-sair aria-label="Sair">${ic("sair")}</button>
+        <a class="marca" href="index.html"><img class="foto-perfil" src="${FOTO_PROF}" width="44" height="44" alt=""><span><span class="marca-nome">Prof. Saulo Jardim</span><span class="marca-sub">Ensino, pesquisa e extensão</span></span></a>
+        <nav class="nav-aluno" aria-label="Área do aluno">${PAGINAS.map(item).join("")}</nav>
+        <div class="nav-rodape">
+          <a href="aluno-perfil.html"${pagina === "perfil" ? ' aria-current="page"' : ""}>${icone("perfil")}<span class="txt">Meu perfil</span></a>
+          <button type="button" data-sair>${icone("sair")}<span class="txt">Sair</span></button>
         </div>
       </aside>
-      <main class="area-main" id="conteudo"><div class="area-wrap" id="area-main"><p class="vazio">Carregando…</p></div></main>
+
+      <div class="area-col">
+        <header class="area-topo">
+          <a class="marca marca-cel" href="index.html"><img class="foto-perfil" src="${FOTO_PROF}" width="36" height="36" alt=""><span class="marca-nome">Prof. Saulo Jardim</span></a>
+          <nav class="trilha" aria-label="Você está em"><a href="aluno.html">Área do aluno</a><span aria-hidden="true">/</span><span aria-current="page">${esc(tituloPag)}</span></nav>
+          <div class="topo-acoes">
+            <a class="btn-sino" href="aluno-avisos.html" aria-label="Avisos${novos ? " (há avisos novos)" : ""}">${icone("sino")}${novos ? '<span class="sino-ponto"></span>' : ""}</a>
+            <span class="divisor" aria-hidden="true"></span>
+            <a class="btn-iniciais" href="aluno-perfil.html" aria-label="Meu perfil" title="${esc(ctx.aluno.nome)}">${esc(iniciais(ctx.aluno.nome))}</a>
+          </div>
+        </header>
+        <main class="area-main" id="conteudo"><div class="area-wrap" id="area-main"><p class="vazio">Carregando…</p></div></main>
+      </div>
+
+      <nav class="abas" aria-label="Área do aluno (atalhos)">
+        ${PAGINAS.filter((p) => NAS_ABAS.includes(p.id)).map(aba).join("")}
+        <button type="button" class="aba-mais" id="btn-mais" aria-expanded="false" aria-controls="folha-mais"${maisAtivo ? ' data-ativo="1"' : ""}><span class="aba-ic">${icone("mais")}</span><span>Mais</span></button>
+      </nav>
+      <div class="folha-mais" id="folha-mais" hidden>
+        <div class="folha-fundo" data-fechar></div>
+        <div class="folha" role="dialog" aria-label="Mais opções">
+          ${noMais.map((p) => `<a href="${p.href}"${p.id === pagina ? ' aria-current="page"' : ""}>${icone(p.id)}${p.rotulo}</a>`).join("")}
+          <a href="aluno-perfil.html"${pagina === "perfil" ? ' aria-current="page"' : ""}>${icone("perfil")}Meu perfil</a>
+          <button type="button" data-sair>${icone("sair")}Sair</button>
+        </div>
+      </div>
     </div>`;
+
   app.querySelectorAll("[data-sair]").forEach((b) => b.addEventListener("click", () => sair()));
-  const bc = app.querySelector("#btn-conta"), mc = app.querySelector("#menu-conta");
-  bc.addEventListener("click", () => { const abrir = mc.hidden; mc.hidden = !abrir; bc.setAttribute("aria-expanded", String(abrir)); });
-  document.addEventListener("click", (e) => { if (!mc.hidden && !mc.contains(e.target) && !bc.contains(e.target)) { mc.hidden = true; bc.setAttribute("aria-expanded", "false"); } });
+  const bm = app.querySelector("#btn-mais"), fm = app.querySelector("#folha-mais");
+  const abrir = (v) => { fm.hidden = !v; bm.setAttribute("aria-expanded", String(v)); if (v) fm.querySelector("a")?.focus(); };
+  bm.addEventListener("click", () => abrir(fm.hidden));
+  fm.querySelector("[data-fechar]").addEventListener("click", () => abrir(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !fm.hidden) { abrir(false); bm.focus(); } });
   return app.querySelector("#area-main");
 }

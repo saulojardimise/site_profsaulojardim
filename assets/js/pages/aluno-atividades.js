@@ -1,20 +1,18 @@
 // aluno-atividades.html: pendências e entregues.
 // Na v1, uma atividade é um material de aula com prazo (Board, lista em PDF, Colab…).
 // O aluno abre e marca como entregue; correção e nota vêm na próxima versão.
-import { areaAluno } from "../lib/aluno-shell.js";
-import { aulasDaTurma, meuProgresso, salvarProgresso, atividadesDasAulas } from "../lib/aluno-dados.js";
+import { areaAluno, atualizarContador } from "../lib/aluno-shell.js";
+import { salvarProgresso } from "../lib/aluno-dados.js";
 import { esc, urlSegura, dataCurta, seloPrazo, rotuloMaterial } from "../lib/ui.js";
 
 areaAluno("atividades", async (ctx, main) => {
   const uid = ctx.user.uid;
-  const [aulas, progresso] = await Promise.all([
-    aulasDaTurma(ctx.aluno.turma),
-    meuProgresso(uid).catch(() => ({ aulasVistas: {}, feitas: {} })),
-  ]);
+  const { progresso } = ctx;
 
   const desenhar = () => {
-    const todas = atividadesDasAulas(aulas, progresso.feitas);
+    const todas = ctx.atividades();
     const pend = todas.filter((a) => !a.entregue), feitas = todas.filter((a) => a.entregue);
+    atualizarContador(pend.length);
     main.innerHTML = `
       <div class="saudacao"><div><h1>Atividades</h1><p>${pend.length ? `${pend.length} ${pend.length === 1 ? "pendente" : "pendentes"}` : "Nada pendente"}</p></div></div>
       <section class="cartao" aria-labelledby="t-p">

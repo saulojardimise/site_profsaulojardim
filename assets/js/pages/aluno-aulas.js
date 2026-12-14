@@ -1,23 +1,24 @@
 // aluno-aulas.html: aulas da turma do aluno, com "marcar como vista".
 import { areaAluno } from "../lib/aluno-shell.js";
-import { aulasDaTurma, meuProgresso, salvarProgresso } from "../lib/aluno-dados.js";
+import { salvarProgresso } from "../lib/aluno-dados.js";
 import { esc, dataCurta, capaHTML, resumoMateriais, hojeISO } from "../lib/ui.js";
 
 const CHECK = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 
 areaAluno("aulas", async (ctx, main) => {
   const uid = ctx.user.uid;
-  const [aulas, progresso] = await Promise.all([
-    aulasDaTurma(ctx.aluno.turma),
-    meuProgresso(uid).catch(() => ({ aulasVistas: {}, feitas: {} })),
-  ]);
+  const { aulas, progresso } = ctx;
   const hoje = hojeISO();
   const vistas = () => aulas.filter((a) => progresso.aulasVistas[a.id]).length;
 
   main.innerHTML = `
     <div class="saudacao">
-      <div><h1>Aulas</h1><p>${esc(ctx.turma?.nome || "Sua turma")}${aulas.length ? ` · <span id="contagem">${vistas()} de ${aulas.length} vistas</span>` : ""}</p></div>
+      <div><h1>Minhas aulas</h1><p>${esc(ctx.turma?.nome || "Sua turma")}</p></div>
     </div>
+    ${aulas.length ? `<section class="cartao" aria-label="Meu progresso">
+      <div class="barra-topo"><span>Meu progresso</span><span id="contagem">${vistas()} de ${aulas.length} aulas vistas</span></div>
+      <div class="barra"><span id="barra-prog" style="width:${Math.round(vistas() / aulas.length * 100)}%"></span></div>
+    </section>` : ""}
     ${aulas.length ? `<div class="grade">${aulas.map((a) => {
       const vista = !!progresso.aulasVistas[a.id];
       return `<article class="card-aula${a.data === hoje ? " hoje" : ""}">
@@ -41,7 +42,9 @@ areaAluno("aulas", async (ctx, main) => {
     if (nova) progresso.aulasVistas[id] = true; else delete progresso.aulasVistas[id];
     b.setAttribute("aria-pressed", String(nova));
     b.querySelector("span").textContent = nova ? "Vista" : "Marcar como vista";
-    const c = main.querySelector("#contagem"); if (c) c.textContent = `${vistas()} de ${aulas.length} vistas`;
+    const c = main.querySelector("#contagem"), bp = main.querySelector("#barra-prog");
+    const atualizar = () => { if (c) c.textContent = `${vistas()} de ${aulas.length} aulas vistas`; if (bp) bp.style.width = `${Math.round(vistas() / aulas.length * 100)}%`; };
+    atualizar();
     b.disabled = true;
     try { await salvarProgresso(uid, progresso); }
     catch (e) {
@@ -49,7 +52,7 @@ areaAluno("aulas", async (ctx, main) => {
       if (nova) delete progresso.aulasVistas[id]; else progresso.aulasVistas[id] = true;
       b.setAttribute("aria-pressed", String(!nova));
       b.querySelector("span").textContent = !nova ? "Vista" : "Marcar como vista";
-      if (c) c.textContent = `${vistas()} de ${aulas.length} vistas`;
+      atualizar();
       alertaCurto(main, "Não foi possível salvar. Verifique a internet.");
     } finally { b.disabled = false; }
   }));
