@@ -27,7 +27,7 @@ areaAluno("perfil", async (ctx, main) => {
           <label class="campo"><span>Matrícula</span><input value="${esc(aluno.matricula || "Não informada")}" readonly></label>
         </div>
         <label class="campo"><span>Curso</span><input name="curso" maxlength="80" value="${esc(aluno.curso || "")}"></label>
-        <label class="campo"><span>Telefone / WhatsApp <em class="opcional">(opcional)</em></span><input name="telefone" type="tel" maxlength="20" autocomplete="tel" value="${esc(aluno.telefone || "")}" placeholder="(22) 99999-9999"></label>
+        <label class="campo"><span>Telefone / WhatsApp</span><input name="telefone" type="tel" required maxlength="20" autocomplete="tel" value="${esc(aluno.telefone || "")}" placeholder="(22) 99999-9999"></label>
         <div class="campo"><span>Disciplinas</span>
           ${ctx.turmas.length ? `<ul class="lista-disc">${ctx.turmas.map((t) => `<li><strong>${esc(t.disciplina || t.nome)}</strong>${t.disciplina ? ` · ${esc(t.nome)}` : ""}${t.semestre ? ` · ${esc(t.semestre)}` : ""}</li>`).join("")}</ul>` : '<p class="legenda">O professor ainda vai incluir você numa disciplina.</p>'}
         </div>
@@ -56,7 +56,7 @@ areaAluno("perfil", async (ctx, main) => {
     ev.preventDefault(); erro.hidden = true; ok.hidden = true;
     const nome = f.nome.value.trim(), curso = f.curso.value.trim(), telefone = f.telefone.value.trim();
     if (nome.length < 3) { erro.textContent = "Escreva seu nome completo."; erro.hidden = false; f.nome.focus(); return; }
-    if (telefone && telefone.replace(/\D/g, "").length < 10) { erro.textContent = "Confira o telefone, com DDD."; erro.hidden = false; f.telefone.focus(); return; }
+    if (telefone.replace(/\D/g, "").length < 10) { erro.textContent = "Confira o telefone, com DDD."; erro.hidden = false; f.telefone.focus(); return; }
     const b = f.querySelector("button[type=submit]"); b.disabled = true;
     try {
       await atualizarPerfil(user.uid, { nome, curso, telefone, foto });

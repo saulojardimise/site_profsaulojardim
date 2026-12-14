@@ -123,7 +123,6 @@ function telaEntrar(app) {
     <p class="entrada-lead">Acesse suas aulas, atividades e anotações em um só lugar.</p>
     <button class="btn btn-google" type="button" id="btn-entrar">${G_LOGO}<span>Continuar com Google</span></button>
     <p class="entrada-dica">${icone("cadeado")}<span>Use seu e-mail institucional.</span></p>
-    <p class="entrada-dominios">${esc(listaDominios())}</p>
     <p class="erro" id="erro" role="alert" hidden></p>
     <a class="link-voltar" href="index.html">${icone("voltar")}Voltar ao site</a>`);
   const btn = app.querySelector("#btn-entrar");
@@ -183,8 +182,8 @@ async function telaCadastro(app, user) {
       </div>
       <label class="campo"><span>Curso</span>
         <input name="curso" required maxlength="80" placeholder="Ciências Econômicas"></label>
-      <label class="campo"><span>Telefone / WhatsApp <em class="opcional">(opcional)</em></span>
-        <input name="telefone" type="tel" maxlength="20" autocomplete="tel" placeholder="(22) 99999-9999"></label>
+      <label class="campo"><span>Telefone / WhatsApp</span>
+        <input name="telefone" type="tel" required maxlength="20" autocomplete="tel" placeholder="(22) 99999-9999"></label>
       <fieldset class="campo disciplinas">
         <legend>Disciplinas que você cursa</legend>
         ${turmas.length ? `<div class="checks">${turmas.map((t) => `
@@ -220,7 +219,7 @@ async function telaCadastro(app, user) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v("nascimento")) || v("nascimento") > maxNasc || v("nascimento") < "1930-01-01") return mostrarErro("Informe a sua data de nascimento.", form.nascimento);
     if (!v("matricula")) return mostrarErro("Informe o seu número de matrícula.", form.matricula);
     if (v("curso").length < 2) return mostrarErro("Informe o seu curso.", form.curso);
-    if (v("telefone") && v("telefone").replace(/\D/g, "").length < 10) return mostrarErro("Confira o telefone, com DDD.", form.telefone);
+    if (v("telefone").replace(/\D/g, "").length < 10) return mostrarErro("Informe o telefone com DDD.", form.telefone);
     if (turmas.length && !escolhidas.length) return mostrarErro("Marque pelo menos uma disciplina.", form.querySelector("input[name=turmas]"));
     const b = form.querySelector("button[type=submit]"); b.disabled = true; b.textContent = "Enviando…";
     try {

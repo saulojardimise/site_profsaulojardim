@@ -29,7 +29,7 @@ Firebase → **Firestore Database** → aba **Regras** → apague o que estiver 
 
 ## Cadastro do aluno (primeiro acesso)
 
-O aluno entra com o Google institucional e preenche: nome completo, foto (a do Google ou outra que ele enviar, guardada pequena no banco), data de nascimento, matrícula, curso, telefone/WhatsApp (opcional) e **as disciplinas que cursa** (pode marcar várias). Depois o professor aprova.
+O aluno entra com o Google institucional e preenche: nome completo, foto (a do Google ou outra que ele enviar, guardada pequena no banco), data de nascimento, matrícula, curso, telefone/WhatsApp e **as disciplinas que cursa** (pode marcar várias). Depois o professor aprova.
 O aluno pode mudar depois nome, foto, curso e telefone. Matrícula, data de nascimento e disciplinas, só o professor.
 
 ## Arquivos

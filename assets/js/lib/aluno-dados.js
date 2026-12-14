@@ -23,8 +23,7 @@ export async function criarCadastro(user, { nome, turmas, nascimento, matricula,
     status: "pendente",
     criado_em: fs.serverTimestamp(),
   };
-  const tel = String(telefone || "").trim().slice(0, 20);
-  if (tel) dados.telefone = tel;
+  dados.telefone = String(telefone || "").trim().slice(0, 20);
   const f = foto || user.photoURL;
   if (f) dados.foto = String(f).slice(0, 200000);
   await fs.setDoc(fs.doc(db, "alunos", user.uid), dados);

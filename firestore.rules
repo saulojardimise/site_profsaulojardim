@@ -70,7 +70,7 @@ service cloud.firestore {
         && request.resource.data.nascimento is string && request.resource.data.nascimento.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && texto(request.resource.data.matricula, 30) && request.resource.data.matricula.size() > 0
         && texto(request.resource.data.curso, 80)
-        && textoOpc(request.resource.data, 'telefone', 20)
+        && texto(request.resource.data.telefone, 20) && request.resource.data.telefone.size() >= 10
         && textoOpc(request.resource.data, 'foto', 200000);
       // o aluno só muda nome, foto, curso e telefone; status, disciplinas, matrícula e nascimento, só o professor
       allow update: if professor()
@@ -79,7 +79,7 @@ service cloud.firestore {
             && texto(request.resource.data.nome, 80)
             && textoOpc(request.resource.data, 'foto', 200000)
             && textoOpc(request.resource.data, 'curso', 80)
-            && textoOpc(request.resource.data, 'telefone', 20));
+            && texto(request.resource.data.telefone, 20) && request.resource.data.telefone.size() >= 10);
       allow delete: if professor();
     }
 
