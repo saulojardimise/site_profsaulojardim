@@ -1,6 +1,6 @@
 // Login com Google (janela popup; se o navegador bloquear, usa redirecionamento).
 import { fb } from "./firebase.js";
-import { PROFESSOR_EMAIL } from "../config.js";
+import { PROFESSOR_EMAIL, DOMINIOS_ALUNO } from "../config.js";
 
 /** Chama cb(user | null) sempre que o login muda. */
 export async function observarUsuario(cb) {
@@ -29,6 +29,17 @@ export async function sair() {
 
 export const ehProfessor = (user) =>
   !!user && !!PROFESSOR_EMAIL && String(user.email || "").toLowerCase() === PROFESSOR_EMAIL.toLowerCase();
+
+/** O e-mail é de um domínio institucional aceito? */
+export const emailInstitucional = (email) => {
+  const dom = String(email || "").toLowerCase().split("@")[1] || "";
+  return DOMINIOS_ALUNO.includes(dom);
+};
+/** "@id.uff.br, @isecensa.edu.br ou @pq.uenf.br" */
+export const listaDominios = () => {
+  const l = DOMINIOS_ALUNO.map((d) => "@" + d);
+  return l.length > 1 ? `${l.slice(0, -1).join(", ")} ou ${l[l.length - 1]}` : l[0] || "";
+};
 
 /** Mensagem amigável para erros de login. */
 export function erroLogin(e) {

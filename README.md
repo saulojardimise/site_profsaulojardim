@@ -49,6 +49,13 @@ Firebase → **Firestore Database** → aba **Regras** → apague o que estiver 
 | `manifest.webmanifest` · `sw.js` | instalar no celular (PWA) |
 | `firestore.rules` · `regras-firestore.txt` | quem pode ler e escrever o quê no banco |
 
+## E-mails aceitos para alunos
+
+Só contas Google **institucionais** se cadastram: `@id.uff.br`, `@isecensa.edu.br` e `@pq.uenf.br`.
+Para acrescentar outro domínio, mude em **dois lugares** e publique as regras de novo:
+1. `assets/js/config.js` → `DOMINIOS_ALUNO`;
+2. `firestore.rules` (e `regras-firestore.txt`) → função `institucional()`, acrescentando `|novo[.]dominio[.]br` dentro dos parênteses.
+
 ## Enquanto o painel do professor não fica pronto
 
 Dá para testar a área do aluno direto no console do Firebase (**Firestore Database → Dados**):

@@ -2,7 +2,7 @@
 // (entrar, cadastro, aguardando, recusado) e, para aluno aprovado, desenha a
 // barra lateral (computador) / abas embaixo (celular) e chama a página.
 import { modoDemo } from "./firebase.js";
-import { observarUsuario, entrarComGoogle, sair, ehProfessor, erroLogin } from "./auth.js";
+import { observarUsuario, entrarComGoogle, sair, ehProfessor, erroLogin, emailInstitucional, listaDominios } from "./auth.js";
 import { meuCadastro, criarCadastro, turmasAtivas, turma as lerTurma } from "./aluno-dados.js";
 import { esc, registrarSW } from "./ui.js";
 
@@ -39,6 +39,7 @@ export function areaAluno(pagina, render) {
     try {
       if (!user) return telaEntrar(app);
       if (ehProfessor(user)) { location.replace("prof.html"); return; }
+      if (!emailInstitucional(user.email)) return telaDominio(app, user);
       app.innerHTML = '<div class="tela-centro"><p class="vazio">Carregando…</p></div>';
       const aluno = await meuCadastro(user.uid);
       if (vez !== atual) return;
@@ -72,7 +73,7 @@ function cartaoSimples(titulo, corpo) {
 
 function telaEntrar(app) {
   app.innerHTML = cartaoSimples("Área do aluno", `
-    <p>Entre com a sua conta Google para ver as aulas da sua turma, as atividades e as notas.</p>
+    <p>Entre com o seu <strong>e-mail institucional</strong> (${esc(listaDominios())}) para ver as aulas da sua turma, as atividades e as notas.</p>
     <button class="btn btn-principal btn-largo" type="button" id="btn-entrar">Entrar com Google</button>
     <p class="erro" id="erro" role="alert" hidden></p>
     <p class="nota-rodape"><a href="index.html">Voltar ao início</a></p>`);
@@ -86,6 +87,23 @@ function telaEntrar(app) {
       btn.disabled = false; btn.textContent = "Entrar com Google";
     }
   });
+}
+
+function telaDominio(app, user) {
+  app.innerHTML = cartaoSimples("Use o e-mail institucional", `
+    <p>A conta <strong>${esc(user.email)}</strong> não é institucional. O cadastro só aceita e-mails ${esc(listaDominios())}.</p>
+    <p class="ajuda">Na janela do Google, escolha a conta da sua instituição. Se ela não aparecer, clique em "Usar outra conta" lá dentro.</p>
+    <button class="btn btn-principal btn-largo" type="button" id="btn-outra">Entrar com o e-mail institucional</button>
+    <p class="erro" id="erro" role="alert" hidden></p>
+    <p class="nota-rodape"><button class="link" type="button" id="btn-sair">Sair</button> · <a href="index.html">Voltar ao início</a></p>`);
+  const btn = app.querySelector("#btn-outra");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    try { await entrarComGoogle(); }
+    catch (e) { const m = erroLogin(e), el = app.querySelector("#erro"); if (m) { el.textContent = m; el.hidden = false; } }
+    btn.disabled = false;
+  });
+  app.querySelector("#btn-sair").addEventListener("click", () => sair());
 }
 
 async function telaCadastro(app, user) {

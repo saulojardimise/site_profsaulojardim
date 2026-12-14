@@ -5,7 +5,8 @@ rules_version = '2';
 //   Ele lê e escreve tudo. Para trocar de professor, mude o e-mail em professor()
 //   e também em assets/js/config.js.
 // • Público (sem login): vê aulas publicadas e avisos para "todas".
-// • Aluno: entra com Google, cria o próprio cadastro como "pendente".
+// • Aluno: entra com a conta Google INSTITUCIONAL (@id.uff.br, @isecensa.edu.br ou @pq.uenf.br)
+//   e cria o próprio cadastro como "pendente". Outros e-mails não conseguem se cadastrar.
 //   Depois que o professor aprova, vê avisos da turma, as próprias notas e o próprio progresso.
 // Como publicar: Firebase console → Firestore Database → Regras →
 //   apague tudo, cole este arquivo inteiro → Publicar.
@@ -20,10 +21,17 @@ service cloud.firestore {
         && request.auth.token.email == 'profsaulojardim@gmail.com'
         && request.auth.token.email_verified == true;
     }
+    // e-mail institucional aceito para alunos (mantenha igual a DOMINIOS_ALUNO em config.js)
+    function institucional() {
+      return logado()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches('.*@(id[.]uff[.]br|isecensa[.]edu[.]br|pq[.]uenf[.]br)');
+    }
     function meuCadastro() { return get(/databases/$(database)/documents/alunos/$(request.auth.uid)).data; }
     function aprovado() {
       return logado()
         && exists(/databases/$(database)/documents/alunos/$(request.auth.uid))
+        && institucional()
         && meuCadastro().status == 'aprovado';
     }
 
@@ -40,7 +48,7 @@ service cloud.firestore {
 
     // ---------- turmas ----------
     match /turmas/{id} {
-      allow read: if logado();
+      allow read: if professor() || institucional();
       allow write: if professor()
         && request.resource.data.keys().hasOnly(['nome', 'semestre', 'disciplina', 'ativa', 'criado_em'])
         && texto(request.resource.data.nome, 80)
@@ -53,7 +61,7 @@ service cloud.firestore {
     match /alunos/{uid} {
       allow read: if professor() || (logado() && request.auth.uid == uid);
       // o aluno cria o próprio cadastro, sempre "pendente"
-      allow create: if logado() && request.auth.uid == uid
+      allow create: if institucional() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['nome', 'email', 'foto', 'turma', 'status', 'criado_em'])
         && request.resource.data.status == 'pendente'
         && request.resource.data.email == request.auth.token.email

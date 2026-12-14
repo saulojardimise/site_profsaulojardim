@@ -14,6 +14,10 @@ export const NOME_SITE = "Prof. Saulo Jardim";
 // E-mail Google do professor. Quem entrar com este e-mail vai para o painel do professor.
 export const PROFESSOR_EMAIL = "profsaulojardim@gmail.com";
 
+// Domínios de e-mail institucional aceitos no cadastro de alunos (contas Google institucionais).
+// Para aceitar outro, acrescente aqui E nas regras (firestore.rules, função institucional()).
+export const DOMINIOS_ALUNO = ["id.uff.br", "isecensa.edu.br", "pq.uenf.br"];
+
 // Projeto Firebase próprio do site: siteprofsaulojardim
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBvNnlLAiwaISaIm_LhN-USEL9vw3AqmPk",
