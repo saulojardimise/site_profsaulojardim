@@ -46,6 +46,11 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, *
 
 **Listas:** as questões vêm do banco; o aluno vê a lista sem as respostas, e o gabarito (com a resolução) abre sozinho na data de liberação. O envio de respostas pelo site fica para a próxima etapa: por enquanto o aluno marca "entregue" e o professor lança nota e feedback em Entregas e correções.
 
+## Perfis
+
+- **Aluno** (Meu perfil): troca a foto e atualiza nome, curso e telefone; vê a situação de cada disciplina e pede acesso a outras (várias de uma vez). Também em **Minhas aulas → Minhas disciplinas**. Cada aluno só vê disciplinas da instituição do seu e-mail (@id.uff.br → UFF, @isecensa.edu.br → ISECENSA, @pq.uenf.br → UENF; configurável em `INSTITUICAO_POR_DOMINIO`, em `assets/js/config.js`).
+- **Professor** (Meu perfil): troca a foto e o nome de exibição, o subtítulo, o e-mail de contato, o Lattes e a apresentação. Vale para o site inteiro (fica em `config/site` no Firestore).
+
 ## Arquivos
 
 | Arquivo | O que faz |

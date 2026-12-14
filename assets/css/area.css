@@ -516,3 +516,12 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 }
 
 .aviso-caixa { width: 100%; padding: 14px 16px; border-radius: 12px; background: var(--aviso-bg); color: var(--aviso) !important; font-weight: 600; text-align: left; }
+
+.pedir-entrada { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 12px; }
+.pedir-form { margin-top: 12px; }
+#pedir-disc .lista-status + .pedir-form, #disciplinas .lista-status + .pedir-form { margin-top: 16px; }
+/* nomes longos de exibição não estouram a barra lateral */
+.lateral .marca-nome { white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+.marca-cel { min-width: 0; }
+.marca-cel .marca-nome { overflow: hidden; text-overflow: ellipsis; }
+.perfil-form { max-width: 720px; }

@@ -121,6 +121,8 @@ export function cardAulaHTML(aula, hoje = false) {
 
 // ---------- PWA ----------
 export function registrarSW() {
+  // perfil do professor (foto e nome editáveis no painel) em todas as páginas
+  import("./perfil-prof.js").then((m) => m.iniciarPerfilProfessor()).catch(() => {});
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }

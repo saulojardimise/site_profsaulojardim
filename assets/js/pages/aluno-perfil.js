@@ -1,7 +1,8 @@
 // aluno-perfil.html: dados do aluno. Ele muda foto, nome, curso e telefone;
 // matrícula, data de nascimento e disciplinas, só o professor.
 import { areaAluno } from "../lib/aluno-shell.js";
-import { atualizarPerfil, turmasAtivas, solicitarTurma } from "../lib/aluno-dados.js";
+import { atualizarPerfil, turmasAtivas } from "../lib/aluno-dados.js";
+import { montarPedidoDisciplinas } from "../lib/pedir-disciplinas.js";
 import { sair } from "../lib/auth.js";
 import { esc, avatarHTML, fotoReduzida, dataLonga } from "../lib/ui.js";
 
@@ -41,28 +42,9 @@ areaAluno("perfil", async (ctx, main) => {
 
   main.querySelector("#btn-sair").addEventListener("click", () => sair());
 
-  // disciplinas: aprovadas, aguardando, não aprovadas; e pedir acesso a outra
-  const todas = await turmasAtivas().catch(() => []);
-  const nomeT = (id) => { const t = todas.find((x) => x.id === id) || ctx.turmas.find((x) => x.id === id); return t ? [t.disciplina || t.nome, t.disciplina ? t.nome : "", t.semestre].filter(Boolean).join(" · ") : "Disciplina"; };
-  const desenharDisc = () => {
-    const ap = aluno.aprovadas || [], pe = aluno.pendentes || [], re = aluno.recusadas || [];
-    const livres = todas.filter((t) => ![...ap, ...pe, ...re].includes(t.id));
-    const el = main.querySelector("#disciplinas");
-    el.innerHTML = `<ul class="lista-status">
-        ${ap.map((id) => `<li><span>${esc(nomeT(id))}</span><span class="selo selo-ok">Aprovada</span></li>`).join("")}
-        ${pe.map((id) => `<li><span>${esc(nomeT(id))}</span><span class="selo selo-aviso">Aguardando</span></li>`).join("")}
-        ${re.map((id) => `<li><span>${esc(nomeT(id))}</span><span class="selo selo-atraso">Não aprovada</span></li>`).join("")}
-      </ul>
-      ${livres.length ? `<div class="pedir-linha">
-        <select id="sel-pedir" aria-label="Outra disciplina"><option value="">Pedir acesso a outra disciplina</option>${livres.map((t) => `<option value="${esc(t.id)}">${esc(nomeT(t.id))}</option>`).join("")}</select>
-        <button class="btn btn-gelo btn-pequeno" type="button" id="btn-pedir">Pedir acesso</button></div>` : ""}`;
-    el.querySelector("#btn-pedir")?.addEventListener("click", async () => {
-      const t = el.querySelector("#sel-pedir").value; if (!t) return;
-      try { await solicitarTurma(user.uid, aluno, t); desenharDisc(); }
-      catch (e) { console.error(e); erro.textContent = "Não foi possível pedir acesso agora."; erro.hidden = false; }
-    });
-  };
-  const f = main.querySelector("#form-perfil"), erro = main.querySelector("#erro"), ok = main.querySelector("#ok");
+  // disciplinas: situação de cada uma e pedido de acesso a outras (só da instituição do e-mail)
+  const todas = await turmasAtivas(user.email).catch(() => []);
+  const desenharDisc = () => montarPedidoDisciplinas(main.querySelector("#disciplinas"), { user, aluno, turmas: todas });
   desenharDisc();
   const previa = main.querySelector("#foto-previa"), btnG = main.querySelector("#foto-google");
   const desenharFoto = () => { previa.innerHTML = avatarHTML({ ...aluno, foto }, null, "foto-previa"); if (btnG) btnG.hidden = foto === user.photoURL; };

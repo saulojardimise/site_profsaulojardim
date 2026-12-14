@@ -1,5 +1,6 @@
 // Dados da área do aluno: cadastro, turmas, aulas da turma, avisos, notas e progresso.
 import { fb } from "./firebase.js";
+import { INSTITUICAO_POR_DOMINIO } from "../config.js";
 import { hojeISO } from "./ui.js";
 
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -68,17 +69,28 @@ export async function aplicarPrecadastro(uid, aluno, turmas) {
   Object.assign(aluno, { aprovadas, pendentes });
 }
 /** Pedir acesso a mais uma turma. */
-export async function solicitarTurma(uid, aluno, turmaId) {
+export async function solicitarTurma(uid, aluno, turmaIds) {
   const { db, fs } = await fb();
-  const pendentes = [...new Set([...(aluno.pendentes || []), turmaId])].slice(0, 10);
+  const pendentes = [...new Set([...(aluno.pendentes || []), ...[].concat(turmaIds)])].slice(0, 10);
   await fs.updateDoc(fs.doc(db, "alunos", uid), { pendentes, aprovadas: aluno.aprovadas || [] });
   aluno.pendentes = pendentes;
 }
 
-export async function turmasAtivas() {
+/** "ana@id.uff.br" → "UFF" */
+export const instituicaoDoEmail = (email) => INSTITUICAO_POR_DOMINIO[String(email || "").toLowerCase().split("@")[1] || ""] || "";
+
+/**
+ * Turmas abertas. Com e-mail, só as da instituição daquele e-mail
+ * (turmas sem instituição definida aparecem para todos).
+ */
+export async function turmasAtivas(email) {
   const { db, fs } = await fb();
   const snap = await fs.getDocs(fs.collection(db, "turmas"));
-  return lista(snap).filter((t) => t.ativa !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  const inst = email ? instituicaoDoEmail(email).toLowerCase() : "";
+  return lista(snap)
+    .filter((t) => t.ativa !== false)
+    .filter((t) => !inst || !t.instituicao || String(t.instituicao).toLowerCase() === inst)
+    .sort((a, b) => String(a.disciplina || a.nome).localeCompare(String(b.disciplina || b.nome), "pt-BR"));
 }
 
 /** Turmas em que o aluno está APROVADO (a aprovação é por turma). */

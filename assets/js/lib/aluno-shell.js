@@ -5,9 +5,10 @@
 import { modoDemo } from "./firebase.js";
 import { observarUsuario, entrarComGoogle, sair, ehProfessor, erroLogin, emailInstitucional, listaDominios } from "./auth.js";
 import { meuCadastro, criarCadastro, turmasAtivas, lerTurmas, idsTurmas, aulasDasTurmas, meuProgresso, avisosDasTurmas, atividadesDasAulas,
-  meuPrecadastro, marcarPrecadastroAtivado, aplicarPrecadastro, solicitarTurma, listasDasTurmas } from "./aluno-dados.js";
+  meuPrecadastro, marcarPrecadastroAtivado, aplicarPrecadastro, listasDasTurmas } from "./aluno-dados.js";
 import { esc, icone, iniciais, registrarSW, avatarHTML, fotoReduzida } from "./ui.js";
 import { cartaoSimples, G_LOGO } from "./entrada.js";
+import { montarPedidoDisciplinas } from "./pedir-disciplinas.js";
 
 const PAGINAS = [
   { id: "inicio", rotulo: "Início", href: "aluno.html" },
@@ -134,7 +135,10 @@ function telaDominio(app, user) {
 
 async function telaCadastro(app, user, precad) {
   let turmas = [];
-  try { turmas = await turmasAtivas(); } catch (e) { console.error("turmas:", e); }
+  try { turmas = await turmasAtivas(user.email); } catch (e) { console.error("turmas:", e); }
+  // turmas do pré-cadastro aparecem mesmo que sejam de outra instituição (foi o professor quem indicou)
+  const faltam = (precad?.turmas || []).filter((id) => !turmas.some((t) => t.id === id));
+  if (faltam.length) turmas = [...(await lerTurmas(faltam).catch(() => [])), ...turmas];
   const liberadas = (precad?.turmas || []).filter((id) => turmas.some((t) => t.id === id));
   let foto = user.photoURL || "";
   const hoje = new Date();
@@ -217,35 +221,20 @@ async function telaCadastro(app, user, precad) {
 
 async function telaSemTurma(app, user, aluno) {
   let turmas = [], falhou = false;
-  try { turmas = await turmasAtivas(); } catch (e) { console.error(e); falhou = true; }
-  const nome = (id) => { const t = turmas.find((x) => x.id === id); return t ? [t.disciplina || t.nome, t.disciplina ? t.nome : ""].filter(Boolean).join(" · ") : "Disciplina"; };
-  const pend = aluno.pendentes || [], rec = aluno.recusadas || [];
-  const livres = turmas.filter((t) => !pend.includes(t.id) && !rec.includes(t.id));
-  app.innerHTML = cartaoSimples(pend.length ? "Aguardando aprovação" : "Escolha uma disciplina", `
-    <p>${pend.length ? "Seu pedido de acesso está com o professor. Assim que ele aprovar uma disciplina, esta página mostra a sua área de estudos." : (livres.length ? "Você ainda não tem acesso a nenhuma disciplina. Peça acesso abaixo." : "Você ainda não tem acesso a nenhuma disciplina.")}</p>
-    ${pend.length ? `<ul class="lista-status">${pend.map((id) => `<li><span>${esc(nome(id))}</span><span class="selo selo-aviso">Aguardando</span></li>`).join("")}</ul>` : ""}
-    ${rec.length ? `<ul class="lista-status">${rec.map((id) => `<li><span>${esc(nome(id))}</span><span class="selo selo-atraso">Não aprovado</span></li>`).join("")}</ul>` : ""}
-    ${livres.length ? `<form class="formulario" id="form-pedir" novalidate>
-      <label class="campo"><span>Pedir acesso a outra disciplina</span>
-        <select name="turma"><option value="">Escolha a disciplina</option>${livres.map((t) => `<option value="${esc(t.id)}">${esc(nome(t.id))}</option>`).join("")}</select></label>
-      <p class="erro" id="erro" role="alert" hidden></p>
-      <button class="btn btn-gelo" type="submit">Pedir acesso</button>
-    </form>` : ""}
-    ${!livres.length && !pend.length ? `<p class="aviso-caixa">${falhou
-      ? "Não foi possível carregar as disciplinas agora. Recarregue a página em instantes."
-      : "Ainda não há disciplinas abertas para pedir acesso. Avise o professor: ele pode abrir a disciplina ou pré-cadastrar o seu e-mail."}</p>` : ""}
+  try { turmas = await turmasAtivas(user.email); } catch (e) { console.error(e); falhou = true; }
+  const pend = aluno.pendentes || [];
+  app.innerHTML = cartaoSimples(pend.length ? "Aguardando aprovação" : "Escolha suas disciplinas", `
+    <p>${pend.length ? "Seu pedido de acesso está com o professor. Assim que ele aprovar uma disciplina, esta página mostra a sua área de estudos." : "Você ainda não tem acesso a nenhuma disciplina."}</p>
+    ${falhou ? '<p class="aviso-caixa">Não foi possível carregar as disciplinas agora. Recarregue a página em instantes.</p>'
+      : !turmas.length && !pend.length ? '<p class="aviso-caixa">Ainda não há disciplinas abertas da sua instituição. Avise o professor: ele pode abrir a disciplina ou pré-cadastrar o seu e-mail.</p>'
+      : '<div id="pedir" class="pedir-entrada"></div>'}
     <div class="acoes">
       <a class="btn btn-secundario" href="index.html">Voltar ao site</a>
       <button class="btn btn-gelo" type="button" id="btn-sair">Sair</button>
     </div>`);
   app.querySelector("#btn-sair").addEventListener("click", () => sair());
-  app.querySelector("#form-pedir")?.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const t = ev.target.turma.value, erro = app.querySelector("#erro");
-    if (!t) { erro.textContent = "Escolha a disciplina."; erro.hidden = false; return; }
-    try { await solicitarTurma(user.uid, aluno, t); telaSemTurma(app, user, aluno); }
-    catch (e) { console.error(e); erro.textContent = "Não foi possível enviar o pedido. Tente de novo."; erro.hidden = false; }
-  });
+  const el = app.querySelector("#pedir");
+  if (el) montarPedidoDisciplinas(el, { user, aluno, turmas, aoPedir: () => { app.querySelector(".entrada-caixa h1").textContent = "Aguardando aprovação"; } });
 }
 
 function telaAviso(app, titulo, texto, user) {

@@ -1,6 +1,7 @@
 // aluno-aulas.html: aulas da turma do aluno, com "marcar como vista".
 import { areaAluno } from "../lib/aluno-shell.js";
-import { salvarProgresso } from "../lib/aluno-dados.js";
+import { salvarProgresso, turmasAtivas } from "../lib/aluno-dados.js";
+import { montarPedidoDisciplinas } from "../lib/pedir-disciplinas.js";
 import { esc, dataCurta, capaHTML, resumoMateriais, hojeISO } from "../lib/ui.js";
 
 const CHECK = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
@@ -34,7 +35,16 @@ areaAluno("aulas", async (ctx, main) => {
           <button class="btn-vista" type="button" data-id="${esc(a.id)}" aria-pressed="${vista}">${CHECK}<span>${vista ? "Vista" : "Marcar como vista"}</span></button>
         </div>
       </article>`;
-    }).join("")}</div>` : '<section class="cartao"><p class="vazio">Ainda não há aulas publicadas para a sua turma.</p></section>'}`;
+    }).join("")}</div>` : '<section class="cartao"><p class="vazio">Ainda não há aulas publicadas nas suas disciplinas.</p></section>'}
+    <section class="cartao" aria-labelledby="t-disc">
+      <h2 id="t-disc">Minhas disciplinas</h2>
+      <div id="pedir-disc"><p class="legenda">Carregando…</p></div>
+    </section>`;
+
+  // situação de cada disciplina e pedido de acesso a outras (só da instituição do e-mail)
+  turmasAtivas(ctx.user.email).catch(() => []).then((abertas) => {
+    montarPedidoDisciplinas(main.querySelector("#pedir-disc"), { user: ctx.user, aluno: ctx.aluno, turmas: abertas });
+  });
 
   main.querySelectorAll(".btn-vista").forEach((b) => b.addEventListener("click", async () => {
     const id = b.dataset.id;

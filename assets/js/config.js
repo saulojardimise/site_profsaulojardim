@@ -23,6 +23,13 @@ export const PROFESSOR_EMAILS = [
 // Para aceitar outro, acrescente aqui E nas regras (firestore.rules, função institucional()).
 export const DOMINIOS_ALUNO = ["id.uff.br", "isecensa.edu.br", "pq.uenf.br"];
 
+// Cada domínio de e-mail vê só as disciplinas da sua instituição (campo "Instituição" da turma).
+export const INSTITUICAO_POR_DOMINIO = {
+  "id.uff.br": "UFF",
+  "isecensa.edu.br": "ISECENSA",
+  "pq.uenf.br": "UENF",
+};
+
 // Projeto Firebase próprio do site: siteprofsaulojardim
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBvNnlLAiwaISaIm_LhN-USEL9vw3AqmPk",
