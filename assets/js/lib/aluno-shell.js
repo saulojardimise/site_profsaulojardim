@@ -218,7 +218,7 @@ async function telaCadastro(app, user, precad) {
 async function telaSemTurma(app, user, aluno) {
   let turmas = [], falhou = false;
   try { turmas = await turmasAtivas(); } catch (e) { console.error(e); falhou = true; }
-  const nome = (id) => { const t = turmas.find((x) => x.id === id); return t ? (t.disciplina || t.nome) + (t.disciplina ? ` · ${t.nome}` : "") : "Disciplina"; };
+  const nome = (id) => { const t = turmas.find((x) => x.id === id); return t ? [t.disciplina || t.nome, t.disciplina ? t.nome : ""].filter(Boolean).join(" · ") : "Disciplina"; };
   const pend = aluno.pendentes || [], rec = aluno.recusadas || [];
   const livres = turmas.filter((t) => !pend.includes(t.id) && !rec.includes(t.id));
   app.innerHTML = cartaoSimples(pend.length ? "Aguardando aprovação" : "Escolha uma disciplina", `

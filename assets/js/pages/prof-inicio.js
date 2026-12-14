@@ -53,7 +53,7 @@ function painelAula(aulas, ctx) {
     <div class="painel-aula-corpo">
       <h2>${esc(aula.disciplina || t?.disciplina || aula.titulo)}</h2>
       <p class="subtitulo">Aula ${esc(aula.numero ?? "")} — ${esc(aula.titulo)}</p>
-      <div class="quando">${quando ? `<span class="data">${icone("calendario")}${esc(quando)}</span>` : ""}${t ? `<span class="chip-turma">${esc(t.nome)}</span>` : ""}
+      <div class="quando">${quando ? `<span class="data">${icone("calendario")}${esc(quando)}</span>` : ""}${t?.nome ? `<span class="chip-turma">${esc(t.nome)}</span>` : ""}
         <span class="selo ${aula.status === "publicada" ? "selo-ok" : "selo-aviso"}">${aula.status === "publicada" ? "Publicada" : "Rascunho"}</span></div>
       <div class="acoes">
         ${board ? `<a class="btn btn-principal btn-apresentar" href="${esc(urlSegura(board.url))}" target="_blank" rel="noopener">${icone("play")}Apresentar agora</a>` : `<a class="btn btn-principal" href="prof-aulas.html#${encodeURIComponent(aula.id)}">Adicionar Board</a>`}

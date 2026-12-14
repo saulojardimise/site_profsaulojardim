@@ -57,10 +57,9 @@ areaProfessor("turmas", async (ctx, main) => {
           </div>
           <label class="campo"><span>Disciplina</span><input name="disciplina" required maxlength="120" value="${esc(t?.disciplina || "")}" placeholder="Introdução à Economia" list="disciplinas-existentes"></label>
           <datalist id="disciplinas-existentes">${[...new Set(ctx.turmas.map((x) => x.disciplina).filter(Boolean))].map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
-          <div class="campos-2">
-            <label class="campo"><span>Nome da turma</span><input name="nome" required maxlength="80" value="${esc(t?.nome || "")}" placeholder="Turma A"></label>
-            <label class="campo"><span>Semestre</span><input name="semestre" maxlength="20" value="${esc(t?.semestre || "")}" placeholder="2027.1"></label>
-          </div>
+          <label class="campo"><span>Semestre</span><input name="semestre" maxlength="20" value="${esc(t?.semestre || "")}" placeholder="2027.1"></label>
+          <label class="check check-simples"><input type="checkbox" name="varias"${t?.nome ? " checked" : ""}><span>Esta disciplina tem mais de uma turma neste semestre</span></label>
+          <label class="campo" id="campo-nome"${t?.nome ? "" : " hidden"}><span>Nome desta turma</span><input name="nome" maxlength="80" value="${esc(t?.nome || "")}" placeholder="Turma A, Noite, Manhã…"></label>
           <label class="check check-simples"><input type="checkbox" name="ativa"${t?.ativa === false ? "" : " checked"}><span>Aberta: aparece para os alunos pedirem acesso</span></label>
           <p class="erro" id="erro" role="alert" hidden></p>
           <div class="acoes" style="margin:0">
@@ -76,7 +75,7 @@ areaProfessor("turmas", async (ctx, main) => {
             <li>
               <div class="tl-principal">
                 <p class="ativ-titulo">${esc(x.disciplina)}</p>
-                <p class="legenda">${esc([x.nome, x.semestre].filter(Boolean).join(" · "))} · ${conta(x.id, "aprovadas")} ${conta(x.id, "aprovadas") === 1 ? "aluno" : "alunos"}${conta(x.id, "pendentes") ? ` · ${conta(x.id, "pendentes")} aguardando` : ""}</p>
+                <p class="legenda">${esc([x.nome, x.semestre].filter(Boolean).join(" · ") || "Turma única")} · ${conta(x.id, "aprovadas")} ${conta(x.id, "aprovadas") === 1 ? "aluno" : "alunos"}${conta(x.id, "pendentes") ? ` · ${conta(x.id, "pendentes")} aguardando` : ""}</p>
               </div>
               <span class="selo ${x.ativa === false ? "selo-cinza" : "selo-ok"}">${x.ativa === false ? "Encerrada" : "Aberta"}</span>
               <div class="tl-acoes">
@@ -89,13 +88,14 @@ areaProfessor("turmas", async (ctx, main) => {
 
     const f = el.querySelector("#form-turma"), erro = el.querySelector("#erro");
     f.instituicao.addEventListener("change", () => { el.querySelector("#campo-outra").hidden = f.instituicao.value !== "__outra"; });
+    f.varias.addEventListener("change", () => { el.querySelector("#campo-nome").hidden = !f.varias.checked; if (f.varias.checked) f.nome.focus(); });
     el.querySelector("#cancelar")?.addEventListener("click", () => { estado.editando = null; desenhar(); });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault(); erro.hidden = true;
       const instituicao = f.instituicao.value === "__outra" ? f.outra.value.trim() : f.instituicao.value;
       if (!f.disciplina.value.trim()) { erro.textContent = "Informe a disciplina."; erro.hidden = false; f.disciplina.focus(); return; }
-      if (!f.nome.value.trim()) { erro.textContent = "Dê um nome à turma (ex.: Turma A)."; erro.hidden = false; f.nome.focus(); return; }
-      const dados = { instituicao, disciplina: f.disciplina.value, nome: f.nome.value, semestre: f.semestre.value, ativa: f.ativa.checked, criado_em: t?.criado_em };
+      if (f.varias.checked && !f.nome.value.trim()) { erro.textContent = "Dê um nome a esta turma (ex.: Turma A) ou desmarque a opção."; erro.hidden = false; f.nome.focus(); return; }
+      const dados = { instituicao, disciplina: f.disciplina.value, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, criado_em: t?.criado_em };
       try {
         const id = await salvarTurma(t?.id, dados);
         const nova = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
@@ -279,7 +279,7 @@ areaProfessor("turmas", async (ctx, main) => {
         const e = email.toLowerCase().replace(/^<|>$/g, "");
         let turmas = marcadas, motivo = "";
         if (turmaTxt) {
-          const achou = ctx.turmas.find((t) => t.id === turmaTxt || norm(rotuloTurma(t)) === norm(turmaTxt) || norm(`${t.disciplina} ${t.nome}`) === norm(turmaTxt) || norm(t.nome) === norm(turmaTxt));
+          const achou = ctx.turmas.find((t) => t.id === turmaTxt || norm(rotuloTurma(t)) === norm(turmaTxt) || norm(`${t.disciplina} ${t.nome}`) === norm(turmaTxt) || (t.nome && norm(t.nome) === norm(turmaTxt)) || norm(t.disciplina) === norm(turmaTxt));
           if (achou) turmas = [achou.id]; else motivo = `turma "${turmaTxt}" não encontrada`;
         }
         if (/^e-?mail$/i.test(e)) return null; // cabeçalho da planilha

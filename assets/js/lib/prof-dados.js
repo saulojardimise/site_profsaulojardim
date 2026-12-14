@@ -45,6 +45,8 @@ export function salvarTurma(id, t) {
 export const apagarTurma = (id) => apagar("turmas", id);
 /** "Introdução à Economia · Turma A · 2027.1" */
 export const rotuloTurma = (t) => (t ? [t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ") : "Turma removida");
+/** "Turma A" quando a disciplina tem mais de uma turma; senão, a própria disciplina. */
+export const nomeCurtoTurma = (t) => (t ? t.nome || t.disciplina || "" : "");
 
 // ---------- alunos ----------
 export const listarAlunos = async () => (await todos("alunos")).map(normalizarAluno).sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));

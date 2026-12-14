@@ -43,7 +43,7 @@ areaAluno("perfil", async (ctx, main) => {
 
   // disciplinas: aprovadas, aguardando, não aprovadas; e pedir acesso a outra
   const todas = await turmasAtivas().catch(() => []);
-  const nomeT = (id) => { const t = todas.find((x) => x.id === id) || ctx.turmas.find((x) => x.id === id); return t ? `${t.disciplina || t.nome}${t.disciplina ? ` · ${t.nome}` : ""}${t.semestre ? ` · ${t.semestre}` : ""}` : "Disciplina"; };
+  const nomeT = (id) => { const t = todas.find((x) => x.id === id) || ctx.turmas.find((x) => x.id === id); return t ? [t.disciplina || t.nome, t.disciplina ? t.nome : "", t.semestre].filter(Boolean).join(" · ") : "Disciplina"; };
   const desenharDisc = () => {
     const ap = aluno.aprovadas || [], pe = aluno.pendentes || [], re = aluno.recusadas || [];
     const livres = todas.filter((t) => ![...ap, ...pe, ...re].includes(t.id));
