@@ -1,5 +1,6 @@
-// Perfil público do professor (foto, nome, subtítulo, contato, apresentação), guardado em config/site.
-// Qualquer página aplica: troca a foto padrão e o nome/subtítulo onde aparecem.
+// Perfil do professor (foto, nome, contato, apresentação), guardado em config/site.
+// A foto do perfil aparece só onde é a conta do professor (avatar do topo e Meu perfil);
+// a foto, o nome da marca e o subtítulo do site não mudam.
 import { fb, modoDemo } from "./firebase.js";
 
 const CHAVE = "sj-perfil-prof-v1";
@@ -23,7 +24,6 @@ export async function salvarPerfilProfessor(p) {
   const { db, fs } = await fb();
   const limpo = {
     nome: String(p.nome || PADRAO.nome).trim().slice(0, 80),
-    subtitulo: String(p.subtitulo || "").trim().slice(0, 120),
     foto: fotoValida(p.foto) ? p.foto : "",
     email: String(p.email || "").trim().slice(0, 120),
     lattes: String(p.lattes || "").trim().slice(0, 300),
@@ -38,16 +38,13 @@ export async function salvarPerfilProfessor(p) {
 /** Troca, na página, a foto padrão do professor e os textos do cabeçalho. */
 function aplicar(raiz = document) {
   const p = atual; if (!p) return;
-  raiz.querySelectorAll('img[src$="saulo-perfil.jpg"], img[data-foto-prof]').forEach((img) => {
+  raiz.querySelectorAll("img.avatar-topo, img[data-foto-prof]").forEach((img) => {
     if (fotoValida(p.foto)) { if (img.src !== p.foto) { img.src = p.foto; img.dataset.fotoProf = "1"; } }
     else if (img.dataset.fotoProf) { img.src = "assets/img/saulo-perfil.jpg"; delete img.dataset.fotoProf; } // voltou à foto original
   });
-  const nome = p.nome || PADRAO.nome, sub = p.subtitulo || PADRAO.subtitulo;
+  const nome = p.nome || PADRAO.nome;
   raiz.querySelectorAll(".marca-nome").forEach((el) => {
     if ((el.dataset.nomeProf || el.textContent.trim() === PADRAO.nome) && el.textContent !== nome) { el.dataset.nomeProf = "1"; el.textContent = nome; }
-  });
-  raiz.querySelectorAll(".marca-sub").forEach((el) => {
-    if ((el.dataset.subProf || el.textContent.trim() === PADRAO.subtitulo) && el.textContent !== sub) { el.dataset.subProf = "1"; el.textContent = sub; }
   });
 }
 

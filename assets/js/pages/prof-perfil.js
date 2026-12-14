@@ -1,5 +1,5 @@
-// prof-perfil.html: Meu perfil (professor) — foto, nome de exibição, subtítulo, contato e apresentação.
-// O que for salvo aqui aparece no site inteiro (topo, área do aluno, telas de entrada).
+// prof-perfil.html: Meu perfil (professor) — foto do perfil, nome de exibição, contato e apresentação.
+// A foto vale só para o perfil; a foto e o subtítulo do site ficam como estão.
 import { areaProfessor, avisar } from "../lib/prof-shell.js";
 import { lerPerfilProfessor, salvarPerfilProfessor, PADRAO } from "../lib/perfil-prof.js";
 import { sair } from "../lib/auth.js";
@@ -13,7 +13,7 @@ areaProfessor("perfil", async (ctx, main) => {
   let foto = p.foto || "";
 
   main.innerHTML = `
-    <div class="saudacao"><div><h1>Meu perfil</h1><p>Sua foto e seus dados aparecem no site inteiro e na área do aluno.</p></div></div>
+    <div class="saudacao"><div><h1>Meu perfil</h1><p>A foto vale para o seu perfil. A foto e o subtítulo do site não mudam.</p></div></div>
     <section class="cartao">
       <form class="formulario perfil-form" id="f-perfil" novalidate>
         <div class="foto-campo">
@@ -24,7 +24,6 @@ areaProfessor("perfil", async (ctx, main) => {
           </div>
         </div>
         <label class="campo"><span>Nome de exibição</span><input name="nome" maxlength="80" value="${esc(p.nome)}" required></label>
-        <label class="campo"><span>Subtítulo</span><input name="subtitulo" maxlength="120" value="${esc(p.subtitulo)}" placeholder="Ensino, pesquisa e extensão"></label>
         <div class="campos-2">
           <label class="campo"><span>E-mail de contato <em class="opcional">(aparece em Sobre)</em></span><input name="email" type="email" maxlength="120" value="${esc(p.email)}" placeholder="${esc(u.email)}"></label>
           <label class="campo"><span>Currículo Lattes <em class="opcional">(link)</em></span><input name="lattes" type="url" maxlength="300" value="${esc(p.lattes)}" placeholder="http://lattes.cnpq.br/…"></label>
@@ -60,8 +59,8 @@ areaProfessor("perfil", async (ctx, main) => {
     if (f.lattes.value && !/^https?:\/\//i.test(f.lattes.value.trim())) { erro.textContent = "O link do Lattes deve começar com http:// ou https://."; erro.hidden = false; f.lattes.focus(); return; }
     const b = f.querySelector("button[type=submit]"); b.disabled = true;
     try {
-      await salvarPerfilProfessor({ nome: f.nome.value, subtitulo: f.subtitulo.value, foto, email: f.email.value, lattes: f.lattes.value, apresentacao: f.apresentacao.value });
-      avisar("Perfil salvo. Já vale para o site inteiro.");
+      await salvarPerfilProfessor({ nome: f.nome.value, foto, email: f.email.value, lattes: f.lattes.value, apresentacao: f.apresentacao.value });
+      avisar("Perfil salvo.");
     } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar. Confira se as regras do Firestore estão publicadas."; erro.hidden = false; }
     finally { b.disabled = false; }
   });
