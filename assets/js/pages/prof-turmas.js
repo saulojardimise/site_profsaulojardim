@@ -1,7 +1,7 @@
 // prof-turmas.html: Turmas e alunos, em quatro abas (#turmas, #alunos, #solicitacoes, #precadastros).
 import { areaProfessor, avisar, confirmarDuasVezes, atualizarContadorSolic, contarSolicitacoes } from "../lib/prof-shell.js";
 import {
-  salvarTurma, apagarTurma, rotuloTurma, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
+  salvarTurma, apagarTurma, rotuloTurma, listarDisciplinas, salvarDisciplina, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
   listarPrecadastros, preCadastrar, apagarPrecadastro,
 } from "../lib/prof-dados.js";
 import { emailInstitucional, listaDominios } from "../lib/auth.js";
@@ -18,6 +18,7 @@ const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 
 areaProfessor("turmas", async (ctx, main) => {
   let precads = await listarPrecadastros().catch((e) => { console.error(e); return []; });
+  const disciplinas = await listarDisciplinas().catch((e) => { console.error(e); return []; });
   const estado = { editando: null, filtroTurma: "", busca: "", filtroPre: "" };
 
   const abaAtual = () => (ABAS.some((a) => `#${a.id}` === location.hash) ? location.hash.slice(1) : "turmas");
@@ -55,8 +56,13 @@ areaProfessor("turmas", async (ctx, main) => {
               <select name="instituicao">${INSTITUICOES.map((i) => `<option${i === inst ? " selected" : ""}>${i}</option>`).join("")}<option value="__outra"${outra ? " selected" : ""}>Outra</option></select></label>
             <label class="campo" id="campo-outra"${outra ? "" : " hidden"}><span>Nome da instituição</span><input name="outra" maxlength="80" value="${esc(outra ? inst : "")}"></label>
           </div>
-          <label class="campo"><span>Disciplina</span><input name="disciplina" required maxlength="120" value="${esc(t?.disciplina || "")}" placeholder="Introdução à Economia" list="disciplinas-existentes"></label>
-          <datalist id="disciplinas-existentes">${[...new Set(ctx.turmas.map((x) => x.disciplina).filter(Boolean))].map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
+          <label class="campo"><span>Disciplina (da biblioteca de aulas)</span>
+            <select name="disciplinaId">
+              ${disciplinas.map((d) => `<option value="${esc(d.id)}"${d.id === t?.disciplinaId || (!t?.disciplinaId && t && d.nome === t.disciplina) ? " selected" : ""}>${esc(d.nome)}</option>`).join("")}
+              <option value="__nova"${!disciplinas.length ? " selected" : ""}>Nova disciplina…</option>
+            </select></label>
+          <label class="campo" id="campo-nova-disc"${disciplinas.length ? " hidden" : ""}><span>Nome da nova disciplina</span><input name="disciplina" maxlength="120" value="${esc(!disciplinas.length ? t?.disciplina || "" : "")}" placeholder="Introdução à Economia"></label>
+          <p class="ajuda">A turma usa as aulas desta disciplina, que ficam salvas em Aulas e materiais para todo semestre.</p>
           <label class="campo"><span>Semestre</span><input name="semestre" maxlength="20" value="${esc(t?.semestre || "")}" placeholder="2027.1"></label>
           <label class="check check-simples"><input type="checkbox" name="varias"${t?.nome ? " checked" : ""}><span>Esta disciplina tem mais de uma turma neste semestre</span></label>
           <label class="campo" id="campo-nome"${t?.nome ? "" : " hidden"}><span>Nome desta turma</span><input name="nome" maxlength="80" value="${esc(t?.nome || "")}" placeholder="Turma A, Noite, Manhã…"></label>
@@ -88,18 +94,25 @@ areaProfessor("turmas", async (ctx, main) => {
 
     const f = el.querySelector("#form-turma"), erro = el.querySelector("#erro");
     f.instituicao.addEventListener("change", () => { el.querySelector("#campo-outra").hidden = f.instituicao.value !== "__outra"; });
+    f.disciplinaId.addEventListener("change", () => { el.querySelector("#campo-nova-disc").hidden = f.disciplinaId.value !== "__nova"; if (f.disciplinaId.value === "__nova") f.disciplina.focus(); });
     f.varias.addEventListener("change", () => { el.querySelector("#campo-nome").hidden = !f.varias.checked; if (f.varias.checked) f.nome.focus(); });
     el.querySelector("#cancelar")?.addEventListener("click", () => { estado.editando = null; desenhar(); });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault(); erro.hidden = true;
       const instituicao = f.instituicao.value === "__outra" ? f.outra.value.trim() : f.instituicao.value;
-      if (!f.disciplina.value.trim()) { erro.textContent = "Informe a disciplina."; erro.hidden = false; f.disciplina.focus(); return; }
+      const nova = f.disciplinaId.value === "__nova";
+      if (nova && f.disciplina.value.trim().length < 2) { erro.textContent = "Informe o nome da nova disciplina."; erro.hidden = false; f.disciplina.focus(); return; }
       if (f.varias.checked && !f.nome.value.trim()) { erro.textContent = "Dê um nome a esta turma (ex.: Turma A) ou desmarque a opção."; erro.hidden = false; f.nome.focus(); return; }
-      const dados = { instituicao, disciplina: f.disciplina.value, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, criado_em: t?.criado_em };
+      let discId = f.disciplinaId.value, discNome = disciplinas.find((d) => d.id === discId)?.nome || "";
+      if (nova) {
+        try { discNome = f.disciplina.value.trim(); discId = await salvarDisciplina(null, { nome: discNome }); disciplinas.push({ id: discId, nome: discNome }); disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); }
+        catch (e) { console.error(e); erro.textContent = "Não foi possível criar a disciplina."; erro.hidden = false; return; }
+      }
+      const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, criado_em: t?.criado_em };
       try {
         const id = await salvarTurma(t?.id, dados);
-        const nova = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
-        if (t) Object.assign(t, nova); else ctx.turmas.push(nova);
+        const salva = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
+        if (t) Object.assign(t, salva); else ctx.turmas.push(salva);
         estado.editando = null; avisar(t ? "Turma atualizada." : "Turma criada."); desenhar();
       } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar. Tente de novo."; erro.hidden = false; }
     });

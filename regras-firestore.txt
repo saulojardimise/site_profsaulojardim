@@ -13,7 +13,10 @@ rules_version = '2';
 //     do pré-cadastro (e só nelas).
 //   - Sem pré-cadastro: o aluno pede acesso (fica "pendente") e o professor aprova ou recusa.
 //   - Outros e-mails não conseguem se cadastrar.
-// • Público (sem login): vê aulas publicadas e avisos para "todas".
+// • Público (sem login): vê as aulas liberadas na programação das turmas e os avisos para "todas".
+// • Aulas e materiais: biblioteca permanente (disciplinas → aulas com Board e materiais) e
+//   programação de cada turma (aulas liberadas, datas, prazos e o Board da turma).
+// • Board: apresentações (materiais) e folhas (cópia da turma ou do aluno) ficam neste mesmo projeto.
 // ============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -67,7 +70,7 @@ service cloud.firestore {
     match /turmas/{id} {
       allow read: if professor() || institucional();
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['instituicao', 'disciplina', 'nome', 'semestre', 'ativa', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['instituicao', 'disciplinaId', 'disciplina', 'nome', 'semestre', 'ativa', 'criado_em'])
         && texto(request.resource.data.disciplina, 120)
         && texto(request.resource.data.nome, 80)
         && textoOpc(request.resource.data, 'instituicao', 80)
@@ -113,19 +116,35 @@ service cloud.firestore {
             && soMudou(['status', 'ativado_em']) && request.resource.data.status == 'ativado');
     }
 
-    // ---------- aulas ----------
-    match /aulas/{id} {
-      allow read: if resource.data.status == 'publicada' || professor();
+    // ---------- biblioteca: disciplinas (permanentes, sem semestre) ----------
+    match /disciplinas/{id} {
+      allow read: if logado();
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['turma', 'disciplina', 'numero', 'titulo', 'descricao', 'data', 'hora', 'status',
-                                                 'cor', 'capa', 'materiais', 'criado_em', 'atualizado_em'])
-        && request.resource.data.status in ['rascunho', 'publicada']
+        && request.resource.data.keys().hasOnly(['nome', 'descricao', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.nome, 120)
+        && textoOpc(request.resource.data, 'descricao', 2000);
+      allow delete: if professor();
+    }
+
+    // ---------- biblioteca: aulas (título, apresentação em Board, materiais e links) ----------
+    // Leitura aberta: o site público e os alunos mostram as aulas que estão liberadas na programação.
+    match /aulas/{id} {
+      allow read: if true;
+      allow create, update: if professor()
+        && request.resource.data.keys().hasOnly(['disciplinaId', 'disciplina', 'numero', 'titulo', 'descricao', 'cor', 'capa', 'board', 'materiais',
+                                                 'turma', 'data', 'hora', 'status', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.titulo, 160)
         && textoOpc(request.resource.data, 'descricao', 5000)
         && textoOpc(request.resource.data, 'disciplina', 120)
         && textoOpc(request.resource.data, 'capa', 300000)
         && listaOpc(request.resource.data, 'materiais', 30);
       allow delete: if professor();
+    }
+
+    // ---------- programação: a aula numa turma do semestre (liberada ou oculta, data, prazos, Board da turma) ----------
+    match /programacao/{id} {
+      allow read: if resource.data.status == 'liberada' || professor();
+      allow write: if professor();
     }
 
     // ---------- avisos ----------
@@ -187,6 +206,81 @@ service cloud.firestore {
       allow read: if professor()
         || (aprovadoEm(resource.data.turma) && resource.data.libera_em != null && request.time >= resource.data.libera_em);
       allow write: if professor();
+    }
+
+    // ================== BOARD (apresentações interativas) ==================
+    // Material = a apresentação convertida do PDF (uma imagem por página).
+    // Folha = a cópia de uma turma ou de um aluno, onde se escreve ao vivo.
+    // Só o professor cria e muda; qualquer pessoa logada (aluno do site) com o link pode ver,
+    // e o aluno escreve numa folha só enquanto ela estiver aberta (aula iniciada e não concluída).
+    match /materiais/{id} {
+      allow get: if logado();
+      allow list: if professor();
+      allow create: if professor()
+        && request.resource.data.keys().hasOnly(['dono', 'titulo', 'nivel', 'paginas', 'campos', 'capa', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.titulo, 160)
+        && request.resource.data.paginas is int && request.resource.data.paginas <= 300;
+      allow update: if professor()
+        && soMudou(['titulo', 'nivel', 'campos', 'capa', 'atualizado_em'])
+        && texto(request.resource.data.titulo, 160)
+        && texto(request.resource.data.capa, 400000);
+      allow delete: if professor();
+
+      // uma página por documento: { n, img, w, h, campos, links }
+      match /paginas/{pagina} {
+        allow read: if logado();
+        allow create, update: if professor()
+          && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links'])
+          && request.resource.data.img is string
+          && request.resource.data.campos is list && request.resource.data.campos.size() <= 400
+          && (!('links' in request.resource.data) || (request.resource.data.links is list && request.resource.data.links.size() <= 100));
+        allow delete: if professor();
+      }
+    }
+
+    match /folhas/{id} {
+      function folha() { return get(/databases/$(database)/documents/folhas/$(id)).data; }
+      function aberta() { return folha().concluida == false && folha().preparada == false; }
+
+      allow get: if logado();
+      allow list: if professor();
+      allow create: if professor()
+        && request.resource.data.keys().hasOnly(['dono', 'material', 'titulo', 'capa', 'aluno_nome', 'sessoes', 'concluida', 'preparada', 'reabrir', 'liberado_ate', 'iniciado_em', 'criado_em', 'atualizado_em'])
+        && texto(request.resource.data.aluno_nome, 80) && texto(request.resource.data.titulo, 160);
+      allow update: if professor()
+        && soMudou(['titulo', 'capa', 'aluno_nome', 'sessoes', 'concluida', 'preparada', 'reabrir', 'liberado_ate', 'iniciado_em', 'atualizado_em'])
+        && texto(request.resource.data.aluno_nome, 80)
+        && (!('sessoes' in request.resource.data) || request.resource.data.sessoes.size() <= 200);
+      allow delete: if professor();
+
+      // o que foi escrito e riscado, por página
+      match /estado/{pagina} {
+        allow read: if logado();
+        allow create, update: if (professor() || (logado() && aberta()))
+          && request.resource.data.keys().hasOnly(['n', 'campos', 'cores', 'tams', 'textos', 'tracos', 'selos'])
+          && request.resource.data.get('campos', {}).size() <= 400
+          && request.resource.data.get('textos', {}).size() <= 400
+          && request.resource.data.get('tracos', {}).size() <= 1500
+          && request.resource.data.get('selos', {}).size() <= 400;
+        allow delete: if professor();
+      }
+
+      // imagens coladas pelo professor
+      match /imagens/{im} {
+        allow read: if logado();
+        allow create, update: if professor()
+          && request.resource.data.keys().hasOnly(['n', 'x', 'y', 'w', 'ar', 'src'])
+          && texto(request.resource.data.src, 900000);
+        allow delete: if professor();
+      }
+
+      // em que página o aluno está (o professor vê em tempo real)
+      match /presenca/{quem} {
+        allow read: if logado();
+        allow create, update: if logado() && quem == 'aluno'
+          && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'em']);
+        allow delete: if professor();
+      }
     }
   }
 }

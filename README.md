@@ -44,6 +44,15 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, *
 
 **Pré-cadastro por planilha:** salve a planilha como CSV com as colunas `email`, `nome` e (opcional) `turma`. Sem a coluna turma, vale a turma marcada na tela.
 
+**Aulas e materiais (biblioteca + programação):**
+- **Biblioteca** — por disciplina, não por semestre: cada aula guarda número, título, a apresentação (PDF enviado e convertido em Board) e materiais (PDF, link, Colab, vídeo). Serve para todo semestre.
+- No envio do PDF, a caixa **"Transformar lacunas "_____" em campos de resposta"** vem desmarcada (aula em datashow). Marque só nas apresentações em que quiser campos.
+- **Programação das turmas** — escolha a turma e, em cada aula: liberar/ocultar para os alunos, data, horário e prazo de cada material. Tudo nasce oculto; "Liberar todas" libera de uma vez. Grava sozinho.
+- **Preparar Board da turma** cria a cópia do Board para aquela turma (anotações e presença ficam separadas por turma). **Apresentar** abre o Board no datashow; o aluno vê o mesmo Board dentro da página da aula.
+- O Board é o do repositório `saulojardimise/board`, copiado em `board/` e ligado ao Firebase do site (sem login anônimo: o aluno entra com o e-mail institucional).
+
+**Banco de questões → Importar JSON:** cole o JSON ou escolha um arquivo. Aceita uma lista ou `{ "questoes": [ … ] }`. Campos: `enunciado`, `alternativas` (lista ou `{ "A": …, "B": … }`, até 5), `correta` (letra A–E, número a partir de 0 ou o texto da alternativa), `resolucao`, `disciplina`, `tema`, `dificuldade` (facil, media, dificil), `tipo` (multipla ou discursiva; sem alternativas vira discursiva). Há um botão **Baixar modelo**. Antes de gravar aparece a prévia com o que entra e o que tem problema.
+
 **Listas:** as questões vêm do banco; o aluno vê a lista sem as respostas, e o gabarito (com a resolução) abre sozinho na data de liberação. O envio de respostas pelo site fica para a próxima etapa: por enquanto o aluno marca "entregue" e o professor lança nota e feedback em Entregas e correções.
 
 ## Perfis

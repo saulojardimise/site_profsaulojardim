@@ -2,15 +2,19 @@
 // Ordenação feita no navegador para não exigir índices compostos no Firestore.
 import { fb, modoDemo } from "./firebase.js";
 import { hojeISO, somaDias } from "./ui.js";
+import { mesclar } from "./programacao.js";
+import { lerAulasBiblioteca } from "./aluno-dados.js";
 
 /** Aulas com status "publicada", em ordem de número. */
 export async function aulasPublicas() {
   if (modoDemo) return demoAulas();
   const { db, fs } = await fb();
-  const q = fs.query(fs.collection(db, "aulas"), fs.where("status", "==", "publicada"));
-  const snap = await fs.getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || String(a.data).localeCompare(String(b.data)));
+  const snap = await fs.getDocs(fs.query(fs.collection(db, "programacao"), fs.where("status", "==", "liberada")));
+  const progs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const aulas = await lerAulasBiblioteca([...new Set(progs.map((p) => p.aula))]);
+  return progs.map((p) => { const a = aulas.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; })
+    .filter(Boolean)
+    .sort((a, b) => String(a.data || "9").localeCompare(String(b.data || "9")) || (a.numero ?? 0) - (b.numero ?? 0));
 }
 
 /** Avisos públicos (turma "todas"), do mais novo para o mais antigo. */

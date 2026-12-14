@@ -1,0 +1,39 @@
+/* ============================================================
+   BOARD — IDENTIDADE VISUAL (Cobalto dinâmico)
+   Cores e fontes. Para mudar o visual, mexa só aqui.
+   ============================================================ */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+:root {
+  /* Paleta */
+  --ink: #0b1b3a;        /* texto principal (marinho escuro) */
+  --ivory: #f4f8ff;      /* fundo */
+  --blush: #a9d8fa;      /* azul-claro (destaques suaves) */
+  --taupe: #9db0cc;      /* cinza-azulado */
+  --cobalto: #0a5cff;    /* cor principal */
+  --marinho: #0b3d6e;
+
+  /* Variações de apoio */
+  --ink-2: #33435f;      /* texto secundário */
+  --ink-3: #6b7a93;      /* texto suave / placeholders */
+  --card: #ffffff;
+  --line: #d6e3f5;
+  --blush-soft: #eaf2ff;
+  --blush-deep: #5bc2f5;
+  --blush-ink: #0a4fd9;  /* texto sobre azul-claro (contraste AA) */
+  --taupe-soft: #e8eef8;
+  --ok: #0f6e3a;
+  --ok-bg: #e3f5ea;
+  --err: #a32d2d;
+  --err-bg: #fcebeb;
+
+  /* Tipografia (uma família só; os títulos usam peso maior) */
+  --serif: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --track: .14em;
+
+  /* Formas */
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 1px 2px rgba(11, 27, 58, .04), 0 10px 28px -16px rgba(11, 27, 58, .18);
+}

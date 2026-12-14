@@ -1,6 +1,7 @@
 // aula.html?id=… : uma aula com seus materiais; o Board aparece incorporado.
 import { fb, modoDemo } from "../lib/firebase.js";
 import { BOARD_URL } from "../config.js";
+import { mesclar, idProgramacao } from "../lib/programacao.js";
 import { esc, urlSegura, dataCurta, chipMaterial, registrarSW } from "../lib/ui.js";
 
 registrarSW();
@@ -15,11 +16,19 @@ carregar().catch((e) => {
 async function carregar() {
   if (!id || modoDemo) { el.innerHTML = vazio("Aula não encontrada."); return; }
   const { db, fs } = await fb();
-  let s;
-  try { s = await fs.getDoc(fs.doc(db, "aulas", id)); }
-  catch (e) { if (e?.code === "permission-denied") { el.innerHTML = vazio("Esta aula ainda não foi publicada."); return; } throw e; }
-  if (!s.exists()) { el.innerHTML = vazio("Aula não encontrada."); return; }
-  const a = { id: s.id, ...s.data() };
+  let doc;
+  try { doc = await fs.getDoc(fs.doc(db, "aulas", id)); }
+  catch (e) { if (e?.code === "permission-denied") { el.innerHTML = vazio("Esta aula ainda não foi liberada."); return; } throw e; }
+  if (!doc.exists()) { el.innerHTML = vazio("Aula não encontrada."); return; }
+  const base = { id: doc.id, ...doc.data() };
+  // programação da turma (data, prazos e o Board da turma); sem turma, mostra a aula da biblioteca
+  const turma = new URLSearchParams(location.search).get("t") || "";
+  let prog = null;
+  if (turma) {
+    try { const p = await fs.getDoc(fs.doc(db, "programacao", idProgramacao(turma, id))); prog = p.exists() ? p.data() : null; }
+    catch { prog = null; }
+  }
+  const a = base.disciplinaId ? mesclar(base, prog) : base;
   document.title = `Aula ${a.numero ?? ""} · ${a.titulo} · Prof. Saulo Jardim`;
 
   const boards = (a.materiais || []).filter((m) => m?.tipo === "board" && ehBoard(m.url));
@@ -45,7 +54,7 @@ async function carregar() {
   // avisos do Board (postMessage): altura e estado da aula
   const ESTADOS = { aguardando: "Aguardando o professor", iniciado: "Aula em andamento", concluido: "Aula concluída", reaberto: "Aula reaberta" };
   window.addEventListener("message", (ev) => {
-    if (!String(ev.origin).startsWith(new URL(BOARD_URL).origin)) return;
+    if (ev.origin !== location.origin && !String(ev.origin).startsWith(new URL(BOARD_URL).origin)) return;
     const d = ev.data;
     if (!d || d.origem !== "board") return;
     const i = [...el.querySelectorAll(".board-frame")].findIndex((f) => f.contentWindow === ev.source);
@@ -55,8 +64,9 @@ async function carregar() {
   });
 }
 
+const BOARD_LOCAL = new URL("board/f.html", location.href).href;
 function ehBoard(u) {
-  try { const x = new URL(u); return x.href.startsWith(BOARD_URL) && x.searchParams.get("id"); } catch { return false; }
+  try { const x = new URL(u, location.href); return (x.href.startsWith(BOARD_LOCAL) || x.href.startsWith(BOARD_URL)) && x.searchParams.get("id"); } catch { return false; }
 }
-function comEmbed(u) { const x = new URL(u); x.searchParams.set("embed", "1"); return x.href; }
+function comEmbed(u) { const x = new URL(u, location.href); x.searchParams.set("embed", "1"); return x.href; }
 const vazio = (t) => `<p class="voltar"><a href="aulas.html">← Todas as aulas</a></p><section class="cartao"><p class="vazio">${esc(t)}</p></section>`;

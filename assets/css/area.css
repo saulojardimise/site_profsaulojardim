@@ -525,3 +525,38 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .marca-cel { min-width: 0; }
 .marca-cel .marca-nome { overflow: hidden; text-overflow: ellipsis; }
 .perfil-form { max-width: 720px; }
+
+/* ---------- biblioteca de aulas e programação ---------- */
+.titulo-sec { font-size: 26px; }
+.chips-disc { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-disc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: var(--r-pilula); border: 1px solid #C9D8EE; background: var(--cartao); font: inherit; font-weight: 700; color: var(--tinta); cursor: pointer; }
+.chip-disc:hover { border-color: var(--cobalto); }
+.chip-disc[aria-pressed="true"] { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
+.chip-disc[aria-pressed="true"] .legenda { color: #DCEBFF; }
+.form-disc { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linha); }
+.mini-capa { width: 88px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; border: 1px solid var(--linha); flex: 0 0 auto; background: #fff; }
+.board-atual { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--linha); border-radius: 14px; background: var(--fundo); margin-bottom: 12px; }
+.capa-board { width: 200px; max-width: 100%; border-radius: 10px; border: 1px solid var(--linha); background: #fff; }
+.envio-pdf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.envio-pdf label.btn { cursor: pointer; }
+.envio-pdf label.btn:focus-within { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+.progresso-pdf { margin-top: 10px; max-width: 520px; }
+.mat-linha-bib { grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1.6fr) auto; }
+.prog-item.liberada { border-color: #9FD3B4; }
+.prog-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 14px; }
+.prog-campos input { font: inherit; font-size: 15px; min-height: 44px; padding: 8px 10px; border: 1px solid #C9D8EE; border-radius: 10px; background: var(--cartao); color: var(--tinta); width: 100%; }
+.prog-campos .campo span { font-size: 13px; }
+.interruptor { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; color: var(--texto-2); }
+.interruptor input { appearance: none; width: 44px; height: 26px; border-radius: 999px; background: #C9D8EE; position: relative; cursor: pointer; transition: background .15s; margin: 0; }
+.interruptor input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.interruptor input:checked { background: var(--ok); }
+.interruptor input:checked::after { transform: translateX(18px); }
+.interruptor input:focus-visible { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+.interruptor:has(input:checked) { color: var(--ok); }
+.salvo { margin-left: auto; }
+@media (max-width: 900px) {
+  .mat-linha-bib { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mini-capa { width: 64px; }
+}
+
+.mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace !important; font-size: 14px !important; }

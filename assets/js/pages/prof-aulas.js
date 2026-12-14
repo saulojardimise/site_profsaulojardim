@@ -1,170 +1,359 @@
-// prof-aulas.html: Aulas e materiais — criar, editar, publicar, apresentar.
+// prof-aulas.html: Aulas e materiais.
+// • Biblioteca (#biblioteca): disciplinas permanentes e suas aulas, com a apresentação em Board
+//   (envio do PDF), arquivos e links. Fica salva para usar todo semestre.
+// • Programação (#programacao): em cada turma do semestre, quais aulas da biblioteca estão
+//   liberadas, em que data, prazos dos materiais e o Board da turma para apresentar.
 import { areaProfessor, avisar, confirmarDuasVezes } from "../lib/prof-shell.js";
-import { listarAulas, salvarAula, apagarAula, mudarStatusAula, rotuloTurma } from "../lib/prof-dados.js";
-import { BOARD_URL } from "../config.js";
-import { esc, icone, urlSegura, dataCurta, resumoMateriais } from "../lib/ui.js";
+import {
+  listarDisciplinas, salvarDisciplina, apagarDisciplina, listarBiblioteca, salvarAulaBiblioteca, apagarAulaBiblioteca,
+  listarProgramacao, salvarProgramacao, apagarProgramacao, salvarTurma, rotuloTurma,
+} from "../lib/prof-dados.js";
+import { idProgramacao, linkFolha } from "../lib/programacao.js";
+import { esc, icone, dataCurta } from "../lib/ui.js";
 
 const TIPOS = [
-  { id: "board", rotulo: "Board (slides)" }, { id: "colab", rotulo: "Colab" }, { id: "pdf", rotulo: "PDF / arquivo" },
-  { id: "link", rotulo: "Link" }, { id: "video", rotulo: "Vídeo" },
+  { id: "pdf", rotulo: "PDF / arquivo (link)" }, { id: "link", rotulo: "Link" }, { id: "colab", rotulo: "Colab" },
+  { id: "video", rotulo: "Vídeo" }, { id: "board", rotulo: "Outro Board (link)" },
 ];
+const ABAS = [{ id: "biblioteca", rotulo: "Biblioteca" }, { id: "programacao", rotulo: "Programação das turmas" }];
+// o código do Board (conversão do PDF, folhas) é carregado só quando precisa
+const boardMat = () => import("../../../board/assets/js/lib/materiais-api.js");
+const boardFolhas = () => import("../../../board/assets/js/lib/folhas-api.js");
 
 areaProfessor("aulas", async (ctx, main) => {
-  const aulas = await listarAulas();
-  const estado = { filtroTurma: "", filtroStatus: "", editando: null, materiais: [] };
-
-  const abrirPeloHash = () => {
-    const h = decodeURIComponent(location.hash.slice(1));
-    if (h === "nova") editar(null);
-    else if (h && aulas.some((a) => a.id === h)) editar(h);
-    else desenhar();
+  const [disciplinas, aulas, programacao] = await Promise.all([listarDisciplinas(), listarBiblioteca(), listarProgramacao()]);
+  const estado = {
+    disc: "", editando: null, rascunho: null, novaDisc: false, editDisc: null,
+    turma: (ctx.turmas.find((t) => t.ativa !== false) || ctx.turmas[0])?.id || "",
   };
+  estado.disc = disciplinas[0]?.id || "";
+  const discDe = (id) => disciplinas.find((d) => d.id === id);
+  const aulasDa = (id) => aulas.filter((a) => a.disciplinaId === id).sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
+  const turmasDa = (id) => ctx.turmas.filter((t) => t.disciplinaId === id);
 
-  function editar(id) {
+  const abaAtual = () => (location.hash === "#programacao" ? "programacao" : "biblioteca");
+  const desenhar = () => {
+    const aba = abaAtual();
+    main.innerHTML = `
+      <div class="saudacao"><div><h1>Aulas e materiais</h1><p>Sua biblioteca de aulas por disciplina (vale para todo semestre) e a programação de cada turma.</p></div></div>
+      <div class="abas-int" role="tablist" aria-label="Seções">${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}">${a.rotulo}</a>`).join("")}</div>
+      <div id="aba"></div>`;
+    (aba === "programacao" ? abaProgramacao : abaBiblioteca)(main.querySelector("#aba"));
+  };
+  window.addEventListener("hashchange", () => { estado.editando = null; desenhar(); });
+
+  // =================== BIBLIOTECA ===================
+  function abaBiblioteca(el) {
+    const d = discDe(estado.disc);
+    el.innerHTML = `
+      <section class="cartao" aria-labelledby="t-disc">
+        <div class="cartao-topo"><h2 id="t-disc">Disciplinas</h2>
+          <button class="btn btn-gelo btn-pequeno" type="button" id="nova-disc">${icone("novo")}Nova disciplina</button></div>
+        ${disciplinas.length ? `<div class="chips-disc" role="list">${disciplinas.map((x) => `<button type="button" role="listitem" class="chip-disc" data-disc="${esc(x.id)}" aria-pressed="${x.id === estado.disc}">${esc(x.nome)} <span class="legenda">${aulasDa(x.id).length}</span></button>`).join("")}</div>`
+          : '<p class="vazio">Crie a primeira disciplina para começar a montar a biblioteca.</p>'}
+        ${estado.novaDisc || estado.editDisc ? formDisciplina() : ""}
+      </section>
+      ${d ? `
+        <div class="saudacao" style="margin-top:4px"><div><h2 class="titulo-sec">${esc(d.nome)}</h2>
+          <p>${aulasDa(d.id).length} ${aulasDa(d.id).length === 1 ? "aula" : "aulas"}${turmasDa(d.id).length ? ` · usada por ${turmasDa(d.id).map((t) => esc([t.instituicao, t.nome, t.semestre].filter(Boolean).join(" "))).join(", ")}` : " · nenhuma turma usa ainda"}</p></div>
+          <div class="acoes" style="margin:0">
+            <button class="btn btn-gelo btn-pequeno" type="button" id="editar-disc">${icone("lapis")}Renomear</button>
+            ${!aulasDa(d.id).length && !turmasDa(d.id).length ? `<button class="btn btn-perigo btn-pequeno" type="button" id="apagar-disc">${icone("lixo")}<span>Apagar disciplina</span></button>` : ""}
+            <button class="btn btn-principal" type="button" id="nova-aula">${icone("novo")}Nova aula</button>
+          </div></div>
+        ${estado.editando ? formAula() : ""}
+        ${aulasDa(d.id).length ? `<section class="cartao"><ul class="tabela-linhas">${aulasDa(d.id).map((a) => `
+          <li>
+            ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
+            <div class="tl-principal">
+              <p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
+              <p class="legenda">${a.board ? `Board · ${esc(a.board.paginas)} ${a.board.paginas === 1 ? "página" : "páginas"}` : "Sem apresentação"}${a.materiais?.length ? ` · ${a.materiais.length} ${a.materiais.length === 1 ? "material" : "materiais"}` : ""}</p>
+            </div>
+            <div class="tl-acoes">
+              ${a.board ? `<a class="btn btn-gelo btn-pequeno" href="board/material.html?id=${encodeURIComponent(a.board.material)}" target="_blank" rel="noopener">${icone("olho")}Abrir Board</a>` : ""}
+              <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(a.id)}">${icone("lapis")}Editar</button>
+              <button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(a.id)}">${icone("lixo")}<span>Apagar</span></button>
+            </div>
+          </li>`).join("")}</ul></section>` : `<section class="cartao"><p class="vazio">Nenhuma aula nesta disciplina. Clique em Nova aula.</p></section>`}`
+      : ""}`;
+
+    el.querySelector("#nova-disc").addEventListener("click", () => { estado.novaDisc = true; estado.editDisc = null; desenhar(); el.querySelector("#f-disc input")?.focus(); });
+    el.querySelectorAll("[data-disc]").forEach((b) => b.addEventListener("click", () => { estado.disc = b.dataset.disc; estado.editando = null; desenhar(); }));
+    el.querySelector("#editar-disc")?.addEventListener("click", () => { estado.editDisc = estado.disc; estado.novaDisc = false; desenhar(); });
+    const ap = el.querySelector("#apagar-disc");
+    if (ap) confirmarDuasVezes(ap, async () => { await apagarDisciplina(estado.disc); disciplinas.splice(disciplinas.findIndex((x) => x.id === estado.disc), 1); estado.disc = disciplinas[0]?.id || ""; avisar("Disciplina apagada."); desenhar(); });
+    ligarFormDisciplina(el);
+    el.querySelector("#nova-aula")?.addEventListener("click", () => abrirAula(null));
+    el.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => abrirAula(b.dataset.editar)));
+    el.querySelectorAll("[data-apagar]").forEach((b) => confirmarDuasVezes(b, async () => {
+      const id = b.dataset.apagar;
+      await apagarAulaBiblioteca(id);
+      // tira a aula da programação das turmas
+      for (const p of programacao.filter((x) => x.aula === id)) await apagarProgramacao(p.turma, p.aula).catch(() => {});
+      aulas.splice(aulas.findIndex((a) => a.id === id), 1);
+      programacao.splice(0, programacao.length, ...programacao.filter((x) => x.aula !== id));
+      avisar("Aula apagada da biblioteca."); desenhar();
+    }));
+    if (estado.editando) ligarFormAula(el);
+  }
+
+  function formDisciplina() {
+    const d = estado.editDisc ? discDe(estado.editDisc) : null;
+    return `<form class="formulario form-disc" id="f-disc" novalidate>
+      <div class="campos-2">
+        <label class="campo"><span>${d ? "Nome da disciplina" : "Nova disciplina"}</span><input name="nome" maxlength="120" value="${esc(d?.nome || "")}" placeholder="Introdução à Economia" required></label>
+        <label class="campo"><span>Descrição <em class="opcional">(opcional)</em></span><input name="descricao" maxlength="2000" value="${esc(d?.descricao || "")}"></label>
+      </div>
+      <p class="erro" role="alert" hidden></p>
+      <div class="acoes" style="margin:0"><button class="btn btn-principal btn-pequeno" type="submit">${d ? "Salvar" : "Criar disciplina"}</button><button class="btn btn-gelo btn-pequeno" type="button" id="cancelar-disc">Cancelar</button></div>
+    </form>`;
+  }
+  function ligarFormDisciplina(el) {
+    const f = el.querySelector("#f-disc"); if (!f) return;
+    el.querySelector("#cancelar-disc").addEventListener("click", () => { estado.novaDisc = false; estado.editDisc = null; desenhar(); });
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const nome = f.nome.value.trim(), erro = f.querySelector(".erro");
+      if (nome.length < 2) { erro.textContent = "Dê um nome à disciplina."; erro.hidden = false; return; }
+      const ant = estado.editDisc ? discDe(estado.editDisc) : null;
+      try {
+        const id = await salvarDisciplina(ant?.id, { nome, descricao: f.descricao.value }, ant);
+        if (ant) {
+          Object.assign(ant, { nome, descricao: f.descricao.value });
+          // turmas guardam o nome da disciplina: atualiza
+          for (const t of turmasDa(ant.id)) { t.disciplina = nome; await salvarTurma(t.id, t).catch(() => {}); }
+        } else disciplinas.push({ id, nome, descricao: f.descricao.value });
+        disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+        estado.disc = id; estado.novaDisc = false; estado.editDisc = null;
+        avisar(ant ? "Disciplina atualizada." : "Disciplina criada."); desenhar();
+      } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar."; erro.hidden = false; }
+    });
+  }
+
+  // ---------- formulário da aula ----------
+  function abrirAula(id) {
     const a = id ? aulas.find((x) => x.id === id) : null;
+    const prox = Math.max(0, ...aulasDa(estado.disc).map((x) => Number(x.numero) || 0)) + 1;
     estado.editando = id || "nova";
-    estado.materiais = (a?.materiais || []).map((m) => ({ ...m }));
+    estado.rascunho = a ? JSON.parse(JSON.stringify(a)) : { numero: prox, titulo: "", descricao: "", cor: "marinho", board: null, materiais: [] };
+    estado.boardNovo = null; // material criado agora (apagado se cancelar)
     desenhar();
     main.querySelector("#form-aula")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function desenhar() {
-    const lista = aulas.filter((a) => (!estado.filtroTurma || a.turma === estado.filtroTurma) && (!estado.filtroStatus || a.status === estado.filtroStatus));
-    const grupos = new Map();
-    for (const a of lista) { if (!grupos.has(a.turma)) grupos.set(a.turma, []); grupos.get(a.turma).push(a); }
-    main.innerHTML = `
-      <div class="saudacao"><div><h1>Aulas e materiais</h1><p>Organize as aulas, anexe Boards, arquivos e links e escolha o que publicar.</p></div>
-        <button class="btn btn-principal" type="button" id="btn-nova">${icone("novo")}Nova aula</button></div>
-      ${estado.editando ? formulario() : ""}
-      <div class="barra-filtros">
-        <select id="filtro-turma" aria-label="Turma"><option value="">Todas as turmas</option>${ctx.turmas.map((t) => `<option value="${esc(t.id)}"${t.id === estado.filtroTurma ? " selected" : ""}>${esc(rotuloTurma(t))}</option>`).join("")}</select>
-        <select id="filtro-status" aria-label="Situação"><option value="">Publicadas e rascunhos</option><option value="publicada"${estado.filtroStatus === "publicada" ? " selected" : ""}>Só publicadas</option><option value="rascunho"${estado.filtroStatus === "rascunho" ? " selected" : ""}>Só rascunhos</option></select>
-      </div>
-      ${lista.length ? [...grupos].map(([tid, as]) => `
-        <section class="cartao" aria-label="${esc(rotuloTurma(ctx.turmaDe(tid)))}">
-          <h2>${esc(rotuloTurma(ctx.turmaDe(tid)))}</h2>
-          <ul class="tabela-linhas">${as.map((a) => {
-            const board = (a.materiais || []).find((m) => m.tipo === "board");
-            return `<li>
-              <span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>
-              <div class="tl-principal">
-                <p class="ativ-titulo">${esc(a.titulo)}</p>
-                <p class="legenda">${esc([dataCurta(a.data), a.hora, resumoMateriais(a.materiais)].filter(Boolean).join(" · ")) || "Sem data"}</p>
-              </div>
-              <span class="selo ${a.status === "publicada" ? "selo-ok" : "selo-cinza"}">${a.status === "publicada" ? "Publicada" : "Rascunho"}</span>
-              <div class="tl-acoes">
-                ${board ? `<a class="btn btn-principal btn-pequeno" href="${esc(urlSegura(board.url))}" target="_blank" rel="noopener">${icone("play")}Apresentar</a>` : ""}
-                <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(a.id)}">${icone("lapis")}Editar</button>
-                <button class="btn btn-gelo btn-pequeno" type="button" data-status="${esc(a.id)}">${a.status === "publicada" ? "Despublicar" : "Publicar"}</button>
-                ${a.status === "publicada" ? `<a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${icone("olho")}Ver</a>` : ""}
-                <button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(a.id)}">${icone("lixo")}<span>Apagar</span></button>
-              </div>
-            </li>`;
-          }).join("")}</ul>
-        </section>`).join("") : `<section class="cartao"><p class="vazio">${aulas.length ? "Nenhuma aula com esse filtro." : "Nenhuma aula ainda. Clique em Nova aula."}</p></section>`}`;
-    ligar();
-  }
-
-  function formulario() {
-    const a = estado.editando === "nova" ? null : aulas.find((x) => x.id === estado.editando);
-    const turmaPadrao = a?.turma || estado.filtroTurma || ctx.turmas[0]?.id || "";
-    const proximoNum = Math.max(0, ...aulas.filter((x) => x.turma === turmaPadrao).map((x) => Number(x.numero) || 0)) + 1;
-    return `<section class="cartao" id="form-aula" aria-labelledby="t-form-aula">
-      <h2 id="t-form-aula">${a ? `Editar aula ${esc(a.numero ?? "")}` : "Nova aula"}</h2>
-      ${ctx.turmas.length ? "" : '<p class="erro">Crie uma turma antes, em Turmas e alunos.</p>'}
+  function formAula() {
+    const r = estado.rascunho;
+    return `<section class="cartao" id="form-aula" aria-labelledby="t-fa">
+      <h2 id="t-fa">${estado.editando === "nova" ? "Nova aula" : `Editar aula ${esc(r.numero)}`}</h2>
       <form class="formulario" id="f-aula" novalidate>
         <div class="campos-3">
-          <label class="campo campo-largo"><span>Turma</span><select name="turma" required>${ctx.turmas.map((t) => `<option value="${esc(t.id)}"${t.id === turmaPadrao ? " selected" : ""}>${esc(rotuloTurma(t))}</option>`).join("")}</select></label>
-          <label class="campo"><span>Número</span><input name="numero" type="number" min="0" max="999" value="${esc(a?.numero ?? proximoNum)}"></label>
+          <label class="campo"><span>Número</span><input name="numero" type="number" min="0" max="999" value="${esc(r.numero)}"></label>
+          <label class="campo campo-largo"><span>Título</span><input name="titulo" required maxlength="160" value="${esc(r.titulo)}" placeholder="Oferta e demanda"></label>
         </div>
-        <label class="campo"><span>Título</span><input name="titulo" required maxlength="160" value="${esc(a?.titulo || "")}" placeholder="Oferta e demanda"></label>
         <div class="campos-3">
-          <label class="campo"><span>Data</span><input name="data" type="date" value="${esc(a?.data || "")}"></label>
-          <label class="campo"><span>Horário</span><input name="hora" maxlength="40" value="${esc(a?.hora || "")}" placeholder="19h às 21h"></label>
-          <label class="campo"><span>Cor da capa</span><select name="cor"><option value="marinho">Marinho</option><option value="cobalto"${a?.cor === "cobalto" ? " selected" : ""}>Cobalto</option></select></label>
+          <label class="campo campo-largo"><span>Descrição <em class="opcional">(opcional)</em></span><input name="descricao" maxlength="5000" value="${esc(r.descricao || "")}"></label>
+          <label class="campo"><span>Cor da capa</span><select name="cor"><option value="marinho">Marinho</option><option value="cobalto"${r.cor === "cobalto" ? " selected" : ""}>Cobalto</option></select></label>
         </div>
-        <label class="campo"><span>Descrição <em class="opcional">(opcional)</em></span><textarea name="descricao" rows="3" maxlength="5000">${esc(a?.descricao || "")}</textarea></label>
-        <fieldset class="campo"><legend>Materiais</legend>
+        <fieldset class="campo"><legend>Apresentação (Board)</legend><div id="bloco-board"></div></fieldset>
+        <fieldset class="campo"><legend>Materiais e links</legend>
           <div id="materiais"></div>
           <button class="btn btn-gelo btn-pequeno" type="button" id="add-mat">${icone("novo")}Adicionar material</button>
-          <p class="ajuda">Board: cole o link da folha (${esc(BOARD_URL)}f.html?id=…). Com prazo, o material vira atividade para o aluno.</p>
-        </fieldset>
-        <fieldset class="campo"><legend>Situação</legend>
-          <div class="radios">
-            <label class="check check-simples"><input type="radio" name="status" value="rascunho"${a?.status === "publicada" ? "" : " checked"}><span>Rascunho (só você vê)</span></label>
-            <label class="check check-simples"><input type="radio" name="status" value="publicada"${a?.status === "publicada" ? " checked" : ""}><span>Publicada (alunos e site veem)</span></label>
-          </div>
+          <p class="ajuda">Listas em PDF, Colab, vídeos, artigos… Os prazos são definidos por turma, na Programação.</p>
         </fieldset>
         <p class="erro" id="erro" role="alert" hidden></p>
-        <div class="acoes" style="margin:0">
-          <button class="btn btn-principal" type="submit">${a ? "Salvar alterações" : "Criar aula"}</button>
-          <button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button>
-        </div>
+        <div class="acoes" style="margin:0"><button class="btn btn-principal" type="submit">${estado.editando === "nova" ? "Criar aula" : "Salvar aula"}</button><button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button></div>
       </form>
     </section>`;
   }
 
-  function desenharMateriais() {
-    const el = main.querySelector("#materiais"); if (!el) return;
-    el.innerHTML = estado.materiais.length ? estado.materiais.map((m, i) => `
-      <div class="mat-linha" data-i="${i}">
-        <select data-campo="tipo" aria-label="Tipo">${TIPOS.map((t) => `<option value="${t.id}"${t.id === m.tipo ? " selected" : ""}>${t.rotulo}</option>`).join("")}</select>
-        <input data-campo="titulo" aria-label="Título do material" placeholder="Título (ex.: Slides, Lista 3)" maxlength="120" value="${esc(m.titulo || "")}">
-        <input data-campo="url" aria-label="Link" placeholder="https://…" maxlength="1000" value="${esc(m.url || "")}">
-        <label class="mat-prazo"><span>Prazo</span><input data-campo="prazo" type="date" value="${esc(m.prazo || "")}"></label>
-        <div class="mat-botoes">
-          <button class="btn-icone-claro" type="button" data-sobe="${i}" aria-label="Subir"${i === 0 ? " disabled" : ""}>↑</button>
-          <button class="btn-icone-claro" type="button" data-tira="${i}" aria-label="Remover material">${icone("x")}</button>
-        </div>
-      </div>`).join("") : '<p class="legenda">Nenhum material ainda.</p>';
-    el.querySelectorAll(".mat-linha [data-campo]").forEach((inp) => inp.addEventListener("input", () => {
-      estado.materiais[Number(inp.closest(".mat-linha").dataset.i)][inp.dataset.campo] = inp.value;
-    }));
-    el.querySelectorAll("[data-tira]").forEach((b) => b.addEventListener("click", () => { estado.materiais.splice(Number(b.dataset.tira), 1); desenharMateriais(); }));
-    el.querySelectorAll("[data-sobe]").forEach((b) => b.addEventListener("click", () => { const i = Number(b.dataset.sobe); [estado.materiais[i - 1], estado.materiais[i]] = [estado.materiais[i], estado.materiais[i - 1]]; desenharMateriais(); }));
+  function desenharBoard() {
+    const el = main.querySelector("#bloco-board"); if (!el) return;
+    const b = estado.rascunho.board;
+    el.innerHTML = `
+      ${b ? `<div class="board-atual">
+          ${b.capa ? `<img class="capa-board" src="${esc(b.capa)}" alt="Primeira página">` : ""}
+          <div><p class="ativ-titulo">${esc(b.titulo || "Apresentação")}</p><p class="legenda">${esc(b.paginas)} ${b.paginas === 1 ? "página" : "páginas"}</p>
+            <div class="pedir-linha"><a class="btn btn-gelo btn-pequeno" href="board/material.html?id=${encodeURIComponent(b.material)}" target="_blank" rel="noopener">${icone("olho")}Abrir no Board</a>
+            <span class="legenda">Lá você testa e ajusta campos e links.</span></div></div>
+        </div>` : '<p class="legenda">Envie o PDF da apresentação. Cada página vira uma imagem leve, e o PDF não fica guardado.</p>'}
+      <div class="envio-pdf">
+        <label class="btn btn-principal btn-pequeno">${icone("upload")}${b ? "Trocar PDF" : "Enviar PDF"}<input type="file" id="pdf" accept="application/pdf,.pdf" class="sr-only"></label>
+        <label class="check check-simples"><input type="checkbox" id="lacunas"><span>Transformar lacunas "_____" em campos de resposta</span></label>
+      </div>
+      <div class="progresso-pdf" id="prog-pdf" hidden><div class="barra"><span id="prog-barra" style="width:0%"></span></div><p class="legenda" id="prog-txt"></p></div>`;
+    el.querySelector("#pdf").addEventListener("change", async (ev) => {
+      const arq = ev.target.files?.[0]; if (!arq) return;
+      const prog = el.querySelector("#prog-pdf"), barra = el.querySelector("#prog-barra"), txt = el.querySelector("#prog-txt");
+      const passo = (fase, n, total, base) => { const pct = Math.round(base + (n / total) * 50); barra.style.width = `${pct}%`; txt.textContent = `${fase}: página ${n} de ${total}`; };
+      prog.hidden = false; ev.target.disabled = true;
+      try {
+        const M = await boardMat();
+        const conv = await M.converterPdf(arq, { detectarLacunas: el.querySelector("#lacunas").checked, aoProgresso: (n, t) => passo("Convertendo", n, t, 0) });
+        const titulo = estado.rascunho.titulo || conv.titulo;
+        const id = await M.salvarMaterial({ titulo, capa: conv.capa, paginas: conv.paginas }, { aoProgresso: (n, t) => passo("Salvando", n, t, 50) });
+        if (estado.boardNovo) await M.excluirMaterial(estado.boardNovo).catch(() => {}); // troca feita antes de salvar a aula
+        estado.boardNovo = id;
+        estado.rascunho.board = { material: id, paginas: conv.paginas.length, capa: conv.capa, titulo };
+        avisar("PDF convertido em Board."); desenharBoard();
+      } catch (e) {
+        console.error(e);
+        txt.textContent = "Não foi possível converter este PDF. Confira se o arquivo abre normalmente e tente de novo.";
+        ev.target.disabled = false;
+      }
+    });
   }
 
-  function ligar() {
-    main.querySelector("#btn-nova").addEventListener("click", () => { history.replaceState(null, "", "#nova"); editar(null); });
-    main.querySelector("#filtro-turma").addEventListener("change", (e) => { estado.filtroTurma = e.target.value; desenhar(); });
-    main.querySelector("#filtro-status").addEventListener("change", (e) => { estado.filtroStatus = e.target.value; desenhar(); });
-    main.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", `#${b.dataset.editar}`); editar(b.dataset.editar); }));
-    main.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", async () => {
-      const a = aulas.find((x) => x.id === b.dataset.status), novo = a.status === "publicada" ? "rascunho" : "publicada";
-      try { await mudarStatusAula(a.id, novo); a.status = novo; avisar(novo === "publicada" ? "Aula publicada." : "Aula voltou para rascunho."); desenhar(); }
-      catch (e) { console.error(e); avisar("Não foi possível salvar.", "erro"); }
-    }));
-    main.querySelectorAll("[data-apagar]").forEach((b) => confirmarDuasVezes(b, async () => {
-      await apagarAula(b.dataset.apagar); aulas.splice(aulas.findIndex((x) => x.id === b.dataset.apagar), 1);
-      if (estado.editando === b.dataset.apagar) estado.editando = null;
-      avisar("Aula apagada."); desenhar();
-    }));
-    const f = main.querySelector("#f-aula"); if (!f) return;
-    desenharMateriais();
-    main.querySelector("#add-mat").addEventListener("click", () => { estado.materiais.push({ tipo: estado.materiais.some((m) => m.tipo === "board") ? "link" : "board", titulo: "", url: "" }); desenharMateriais(); main.querySelector(".mat-linha:last-child [data-campo=titulo]")?.focus(); });
-    main.querySelector("#cancelar").addEventListener("click", () => { estado.editando = null; history.replaceState(null, "", location.pathname); desenhar(); });
+  function desenharMateriais() {
+    const el = main.querySelector("#materiais"); if (!el) return;
+    const ms = estado.rascunho.materiais;
+    el.innerHTML = ms.length ? ms.map((m, i) => `
+      <div class="mat-linha mat-linha-bib" data-i="${i}">
+        <select data-campo="tipo" aria-label="Tipo">${TIPOS.map((t) => `<option value="${t.id}"${t.id === m.tipo ? " selected" : ""}>${t.rotulo}</option>`).join("")}</select>
+        <input data-campo="titulo" aria-label="Título" placeholder="Título (ex.: Lista 3)" maxlength="120" value="${esc(m.titulo || "")}">
+        <input data-campo="url" aria-label="Link" placeholder="https://…" maxlength="1000" value="${esc(m.url || "")}">
+        <div class="mat-botoes">
+          <button class="btn-icone-claro" type="button" data-sobe="${i}" aria-label="Subir"${i === 0 ? " disabled" : ""}>↑</button>
+          <button class="btn-icone-claro" type="button" data-tira="${i}" aria-label="Remover">${icone("x")}</button>
+        </div>
+      </div>`).join("") : '<p class="legenda">Nenhum material.</p>';
+    el.querySelectorAll("[data-campo]").forEach((inp) => inp.addEventListener("input", () => { ms[Number(inp.closest(".mat-linha").dataset.i)][inp.dataset.campo] = inp.value; }));
+    el.querySelectorAll("[data-tira]").forEach((b) => b.addEventListener("click", () => { ms.splice(Number(b.dataset.tira), 1); desenharMateriais(); }));
+    el.querySelectorAll("[data-sobe]").forEach((b) => b.addEventListener("click", () => { const i = Number(b.dataset.sobe); [ms[i - 1], ms[i]] = [ms[i], ms[i - 1]]; desenharMateriais(); }));
+  }
+
+  function ligarFormAula(el) {
+    desenharBoard(); desenharMateriais();
+    const f = el.querySelector("#f-aula");
+    ["numero", "titulo", "descricao", "cor"].forEach((k) => f[k].addEventListener("input", () => { estado.rascunho[k] = f[k].value; }));
+    el.querySelector("#add-mat").addEventListener("click", () => { estado.rascunho.materiais.push({ tipo: "pdf", titulo: "", url: "" }); desenharMateriais(); el.querySelector(".mat-linha:last-child [data-campo=titulo]")?.focus(); });
+    el.querySelector("#cancelar").addEventListener("click", async () => {
+      if (estado.boardNovo) { const M = await boardMat(); await M.excluirMaterial(estado.boardNovo).catch(() => {}); }
+      estado.editando = null; estado.boardNovo = null; desenhar();
+    });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const erro = main.querySelector("#erro"); erro.hidden = true;
-      const falha = (msg, campo) => { erro.textContent = msg; erro.hidden = false; campo?.focus(); };
-      if (!f.turma.value) return falha("Escolha a turma.", f.turma);
+      const erro = el.querySelector("#erro"); erro.hidden = true;
+      const falha = (m, c) => { erro.textContent = m; erro.hidden = false; c?.focus(); };
+      const r = estado.rascunho;
       if (!f.titulo.value.trim()) return falha("Dê um título à aula.", f.titulo);
-      const mats = estado.materiais.filter((m) => m.url || m.titulo);
-      const ruim = mats.find((m) => !/^https?:\/\//i.test(String(m.url || "").trim()));
+      r.materiais = r.materiais.filter((m) => m.url || m.titulo);
+      const ruim = r.materiais.find((m) => !/^https?:\/\//i.test(String(m.url || "").trim()));
       if (ruim) return falha(`O material "${ruim.titulo || ruim.tipo}" precisa de um link que comece com https://.`);
-      const t = ctx.turmaDe(f.turma.value);
-      const anterior = estado.editando === "nova" ? null : aulas.find((x) => x.id === estado.editando);
-      const dados = { turma: f.turma.value, disciplina: t?.disciplina || "", numero: f.numero.value, titulo: f.titulo.value, descricao: f.descricao.value, data: f.data.value, hora: f.hora.value, cor: f.cor.value, status: f.status.value, materiais: mats };
+      const ant = estado.editando === "nova" ? null : aulas.find((x) => x.id === estado.editando);
+      const d = discDe(estado.disc);
+      const dados = { ...r, numero: f.numero.value, titulo: f.titulo.value, descricao: f.descricao.value, cor: f.cor.value, disciplinaId: d.id, disciplina: d.nome };
       try {
-        const id = await salvarAula(anterior?.id, dados, anterior);
-        const salva = { ...dados, id, numero: Number(dados.numero) || 0, materiais: mats.map((m) => ({ ...m, url: m.url.trim() })) };
-        if (anterior) Object.assign(anterior, salva); else aulas.push(salva);
-        aulas.sort((x, y) => String(x.turma).localeCompare(String(y.turma)) || (x.numero ?? 0) - (y.numero ?? 0));
-        estado.editando = null; history.replaceState(null, "", location.pathname);
-        avisar(anterior ? "Aula salva." : "Aula criada."); desenhar();
+        const id = await salvarAulaBiblioteca(ant?.id, dados, ant);
+        // Board trocado: o antigo só é apagado se nenhuma turma estiver usando
+        if (ant?.board?.material && ant.board.material !== dados.board?.material && !programacao.some((p) => p.folhaMaterial === ant.board.material)) {
+          const M = await boardMat(); await M.excluirMaterial(ant.board.material).catch(() => {});
+        }
+        const salva = { ...dados, id, numero: Number(dados.numero) || 0, titulo: dados.titulo.trim() };
+        if (ant) Object.assign(ant, salva); else aulas.push(salva);
+        estado.editando = null; estado.boardNovo = null;
+        avisar(ant ? "Aula salva." : "Aula criada na biblioteca."); desenhar();
       } catch (e) { console.error(e); falha("Não foi possível salvar. Tente de novo."); }
     });
   }
 
-  abrirPeloHash();
+  // =================== PROGRAMAÇÃO ===================
+  function abaProgramacao(el) {
+    const t = ctx.turmaDe(estado.turma);
+    const d = t ? discDe(t.disciplinaId) : null;
+    const lista = d ? aulasDa(d.id) : [];
+    const progDe = (aulaId) => programacao.find((p) => p.turma === estado.turma && p.aula === aulaId);
+    const nLib = lista.filter((a) => progDe(a.id)?.status === "liberada").length;
+    el.innerHTML = `
+      <div class="barra-filtros">
+        <select id="sel-turma" aria-label="Turma">${ctx.turmas.map((x) => `<option value="${esc(x.id)}"${x.id === estado.turma ? " selected" : ""}>${esc([x.instituicao, rotuloTurma(x)].filter(Boolean).join(" · "))}${x.ativa === false ? " (encerrada)" : ""}</option>`).join("")}</select>
+      </div>
+      ${!ctx.turmas.length ? '<section class="cartao"><p class="vazio">Crie uma turma em Turmas e alunos.</p></section>'
+      : !d ? `<section class="cartao"><p class="vazio" style="margin-bottom:12px">Esta turma ainda não está ligada a uma disciplina da biblioteca.</p>
+          ${disciplinas.length ? `<div class="pedir-linha"><select id="ligar-disc" aria-label="Disciplina da biblioteca">${disciplinas.map((x) => `<option value="${esc(x.id)}"${norm(x.nome) === norm(t.disciplina) ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select>
+            <button class="btn btn-principal btn-pequeno" type="button" id="btn-ligar">Usar esta disciplina</button></div>` : '<p class="legenda">Crie a disciplina na aba Biblioteca.</p>'}</section>`
+      : `
+        <div class="barra-lote">
+          <p class="tl-principal"><strong>${esc(d.nome)}</strong> · ${nLib} de ${lista.length} ${lista.length === 1 ? "aula liberada" : "aulas liberadas"}</p>
+          ${lista.length ? '<button class="btn btn-gelo btn-pequeno" type="button" id="liberar-todas">Liberar todas</button>' : ""}
+        </div>
+        ${lista.length ? `<ul class="lista-alunos">${lista.map((a) => {
+          const p = progDe(a.id) || {};
+          const lib = p.status === "liberada";
+          const boardOk = a.board && p.folha && p.folhaMaterial === a.board.material;
+          return `<li class="cartao prog-item${lib ? " liberada" : ""}" data-aula="${esc(a.id)}">
+            <div class="aluno-cab">
+              ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
+              <div class="tl-principal"><p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
+                <p class="legenda">${lib ? `Liberada${p.data ? ` · ${esc(dataCurta(p.data))}` : ""}` : "Oculta para os alunos"}</p></div>
+              <label class="interruptor"><input type="checkbox" data-campo="liberada"${lib ? " checked" : ""}><span>${lib ? "Liberada" : "Liberar"}</span></label>
+            </div>
+            <div class="prog-campos">
+              <label class="campo"><span>Data</span><input type="date" data-campo="data" value="${esc(p.data || "")}"></label>
+              <label class="campo"><span>Horário</span><input data-campo="hora" maxlength="40" value="${esc(p.hora || "")}" placeholder="19h às 21h"></label>
+              ${(a.materiais || []).map((m, i) => `<label class="campo"><span>Prazo · ${esc(m.titulo || m.tipo)}</span><input type="date" data-prazo="${i}" value="${esc(p.prazos?.[String(i)] || "")}"></label>`).join("")}
+            </div>
+            <div class="tl-acoes">
+              ${a.board ? (boardOk
+                ? `<a class="btn btn-principal btn-pequeno" href="${esc(linkFolha(p.folha))}" target="_blank" rel="noopener">${icone("play")}Apresentar</a>`
+                : `<button class="btn btn-principal btn-pequeno" type="button" data-preparar>${icone("play")}${p.folha ? "Atualizar Board da turma" : "Preparar Board da turma"}</button>`)
+                : '<span class="legenda">Sem Board na biblioteca</span>'}
+              <a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}&t=${encodeURIComponent(estado.turma)}" target="_blank" rel="noopener">${icone("olho")}Ver como aluno</a>
+              <span class="legenda salvo" aria-live="polite"></span>
+            </div>
+          </li>`;
+        }).join("")}</ul>` : '<section class="cartao"><p class="vazio">Esta disciplina ainda não tem aulas na biblioteca.</p></section>'}`}`;
+
+    el.querySelector("#sel-turma")?.addEventListener("change", (e) => { estado.turma = e.target.value; desenhar(); });
+    el.querySelector("#btn-ligar")?.addEventListener("click", async () => {
+      const did = el.querySelector("#ligar-disc").value, dd = discDe(did);
+      try { t.disciplinaId = did; t.disciplina = dd.nome; await salvarTurma(t.id, t); avisar("Turma ligada à disciplina."); desenhar(); }
+      catch (e) { console.error(e); avisar("Não foi possível salvar.", "erro"); }
+    });
+    el.querySelector("#liberar-todas")?.addEventListener("click", async () => {
+      try {
+        for (const a of lista) { const p = progDe(a.id); if (p?.status !== "liberada") await gravarProg(a, { status: "liberada" }); }
+        avisar("Todas as aulas liberadas."); desenhar();
+      } catch (e) { console.error(e); avisar("Algumas não foram salvas.", "erro"); desenhar(); }
+    });
+    el.querySelectorAll(".prog-item").forEach((li) => {
+      const a = aulas.find((x) => x.id === li.dataset.aula), info = li.querySelector(".salvo");
+      let espera;
+      const salvarAgora = async (mudancas, redesenhar = false) => {
+        info.textContent = "Salvando…";
+        try { await gravarProg(a, mudancas); info.textContent = "Salvo"; if (redesenhar) desenhar(); }
+        catch (e) { console.error(e); info.textContent = "Não foi possível salvar"; }
+      };
+      li.querySelector("[data-campo=liberada]").addEventListener("change", (e) => salvarAgora({ status: e.target.checked ? "liberada" : "oculta" }, true));
+      li.querySelectorAll("[data-campo=data],[data-campo=hora],[data-prazo]").forEach((inp) => inp.addEventListener("input", () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => {
+          const prazos = {}; li.querySelectorAll("[data-prazo]").forEach((x) => { if (x.value) prazos[x.dataset.prazo] = x.value; });
+          salvarAgora({ data: li.querySelector("[data-campo=data]").value, hora: li.querySelector("[data-campo=hora]").value, prazos });
+        }, 600);
+      }));
+      li.querySelector("[data-preparar]")?.addEventListener("click", async (ev) => {
+        const b = ev.currentTarget; b.disabled = true; info.textContent = "Preparando o Board…";
+        try {
+          const F = await boardFolhas();
+          const nome = [t.instituicao, t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ");
+          const folha = await F.criarFolha({ id: a.board.material, titulo: a.board.titulo || a.titulo, capa: a.board.capa }, `Turma ${nome}`.slice(0, 80));
+          await gravarProg(a, { folha, folhaMaterial: a.board.material });
+          avisar("Board da turma pronto. Use Apresentar na aula."); desenhar();
+        } catch (e) { console.error(e); info.textContent = "Não foi possível preparar o Board"; b.disabled = false; }
+      });
+    });
+  }
+
+  async function gravarProg(aula, mudancas) {
+    const t = ctx.turmaDe(estado.turma);
+    const atual = programacao.find((p) => p.turma === estado.turma && p.aula === aula.id) || { turma: estado.turma, aula: aula.id, status: "oculta", prazos: {} };
+    const novo = { ...atual, ...mudancas, disciplinaId: t.disciplinaId };
+    await salvarProgramacao(novo);
+    const i = programacao.findIndex((p) => p.turma === novo.turma && p.aula === novo.aula);
+    if (i >= 0) programacao[i] = { ...novo, id: idProgramacao(novo.turma, novo.aula) }; else programacao.push({ ...novo, id: idProgramacao(novo.turma, novo.aula) });
+  }
+
+  desenhar();
 });
+
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();

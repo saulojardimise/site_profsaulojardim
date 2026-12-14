@@ -43,7 +43,7 @@ areaProfessor("inicio", async (ctx, main) => {
 function painelAula(aulas, ctx) {
   const d = aulaEmDestaque(aulas);
   if (!d) return `<section class="painel painel-aula"><div class="painel-aula-faixa">${icone("calendario")}<span>Aula de hoje</span></div>
-    <div class="painel-aula-corpo"><p class="vazio">Nenhuma aula com data marcada.</p><a class="btn btn-principal" href="prof-aulas.html#nova">Criar aula ${icone("seta")}</a></div></section>`;
+    <div class="painel-aula-corpo"><p class="vazio">Nenhuma aula liberada com data. Libere as aulas na programação da turma.</p><a class="btn btn-principal" href="prof-aulas.html#programacao">Programação das turmas ${icone("seta")}</a></div></section>`;
   const { aula, tipo } = d;
   const t = ctx.turmaDe(aula.turma);
   const board = (aula.materiais || []).find((m) => m.tipo === "board");
@@ -56,8 +56,9 @@ function painelAula(aulas, ctx) {
       <div class="quando">${quando ? `<span class="data">${icone("calendario")}${esc(quando)}</span>` : ""}${t?.nome ? `<span class="chip-turma">${esc(t.nome)}</span>` : ""}
         <span class="selo ${aula.status === "publicada" ? "selo-ok" : "selo-aviso"}">${aula.status === "publicada" ? "Publicada" : "Rascunho"}</span></div>
       <div class="acoes">
-        ${board ? `<a class="btn btn-principal btn-apresentar" href="${esc(urlSegura(board.url))}" target="_blank" rel="noopener">${icone("play")}Apresentar agora</a>` : `<a class="btn btn-principal" href="prof-aulas.html#${encodeURIComponent(aula.id)}">Adicionar Board</a>`}
-        <a class="btn btn-gelo" href="prof-aulas.html#${encodeURIComponent(aula.id)}">Editar aula</a>
+        ${board ? `<a class="btn btn-principal btn-apresentar" href="${esc(urlSegura(board.url))}" target="_blank" rel="noopener">${icone("play")}Apresentar agora</a>`
+          : `<a class="btn btn-principal" href="prof-aulas.html#programacao">${aula.board ? "Preparar Board da turma" : "Ver programação"}</a>`}
+        <a class="btn btn-gelo" href="prof-aulas.html#programacao">Programação da turma</a>
       </div>
     </div>
   </section>`;
@@ -84,7 +85,7 @@ function painelProximas(proximas, ctx) {
   return `<section class="painel" aria-labelledby="t-prox">
     <div class="painel-topo">${icone("aulas")}<h2 id="t-prox">Próximas aulas</h2></div>
     ${proximas.length ? `<ul class="linhas">${proximas.slice(0, 4).map((a) => `
-      <li><a class="linha-item" href="prof-aulas.html#${encodeURIComponent(a.id)}">
+      <li><a class="linha-item" href="prof-aulas.html#programacao">
         <span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>
         <span class="linha-txt"><span class="linha-titulo" style="display:block">${esc(a.titulo)}</span>
           <span class="linha-sub" style="display:block">${esc([dataCurta(a.data), ctx.turmaDe(a.turma)?.disciplina].filter(Boolean).join(" · "))}${a.status !== "publicada" ? " · rascunho" : ""}</span></span>

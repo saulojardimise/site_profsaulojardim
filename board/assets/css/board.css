@@ -1,0 +1,63 @@
+/* ============================================================
+   BOARD — ajustes sobre app.css (que é o visual herdado do Board original).
+   ============================================================ */
+body { font-family: var(--sans); background: var(--ivory); color: var(--ink); }
+h1, h2, h3, .page-title, .section-title { font-family: var(--serif); font-weight: 800; letter-spacing: -.02em; }
+.btn-primary { background: var(--cobalto); color: #fff; }
+.btn-primary:hover { background: #0a4fd9; }
+.input:focus { border-color: var(--cobalto); }
+
+/* logo: duas barras + nome */
+.logo-board { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; font-size: 1.25rem; letter-spacing: -.02em; }
+.logo-board svg { width: 36px; height: 24px; }
+.loader .logo-board { font-size: 2rem; }
+
+/* modo incorporado (dentro de outro site): só o essencial */
+.is-embed .topbar, .is-embed .foot, .is-embed .so-site { display: none !important; }
+.is-embed .shell { padding-top: 10px; padding-bottom: 16px; }
+.is-embed .page-head { margin-bottom: 12px; }
+
+/* tela cheia: fundo da barra no tom do Board */
+.is-apresentacao .lousa-bar { background: rgba(244, 248, 255, .96); }
+/* barra mais baixa (ex.: para não ficar sob a barra do Google Meet): --topo vem de ?topo= ou da opção do professor */
+@media (min-width: 900px) {
+  .sou-prof .is-apresentacao .lousa-bar { padding-top: var(--topo, 0px); }
+  .sou-prof .is-apresentacao .lousa-pg { scroll-margin-top: calc(64px + var(--topo, 0px)); min-height: calc(100dvh - 64px - var(--topo, 0px)); }
+  .sou-prof .is-apresentacao .lousa-stage { width: min(100%, calc((100dvh - 84px - var(--topo, 0px)) * var(--ar))); }
+}
+
+/* painel do professor */
+.hero-login { display: grid; gap: 18px; justify-items: start; padding: 40px 0 10px; max-width: 620px; }
+.hero-login h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.05; margin: 0; }
+.hero-login h1 span { color: var(--cobalto); }
+.hero-login p { margin: 0; font-size: 1.08rem; color: var(--ink-2); line-height: 1.55; }
+.btn-google { width: auto; padding: 0 22px; gap: 10px; }
+.passos { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 34px 0 10px; }
+.passo { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.passo b { display: block; color: var(--cobalto); font-size: .8rem; letter-spacing: var(--track); text-transform: uppercase; margin-bottom: 6px; }
+.passo p { margin: 0; color: var(--ink-2); font-size: .95rem; line-height: 1.5; }
+.demo-aviso { background: #fff1d6; color: #7a4a00; border-radius: var(--radius-sm); padding: 10px 14px; font-size: .9rem; margin: 0 0 18px; }
+.quem { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: var(--ink-2); }
+.quem img { width: 32px; height: 32px; border-radius: 50%; }
+
+/* compartilhar / incorporar */
+.partilha { display: grid; gap: 10px; }
+.partilha .codigo { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; background: var(--taupe-soft); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; width: 100%; min-height: 84px; resize: vertical; color: var(--ink); }
+.partilha-linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.partilha-linha .input { flex: 1 1 240px; }
+.partilha-linha .btn { width: auto; padding: 0 18px; }
+.tut { font-size: .9rem; color: var(--ink-2); }
+.tut summary { cursor: pointer; font-weight: 600; color: var(--ink); padding: 6px 0; }
+.tut ol { margin: 6px 0 10px 18px; padding: 0; line-height: 1.55; }
+
+.folha-row .acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn.mini { width: auto; height: 38px; padding: 0 14px; font-size: .85rem; }
+.nova-folha { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 16px; }
+.nova-folha .input { flex: 1 1 220px; }
+.nova-folha .btn { width: auto; padding: 0 20px; }
+.espera { text-align: center; padding: 48px 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.espera b { display: block; font-size: 1.3rem; margin-bottom: 6px; }
+.espera p { margin: 0; color: var(--ink-2); }
+
+/* foto do professor no lugar do logo de barras */
+.logo-board .logo-foto { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0a5cff; }

@@ -2,7 +2,7 @@
 import { areaAluno } from "../lib/aluno-shell.js";
 import { salvarProgresso, turmasAtivas } from "../lib/aluno-dados.js";
 import { montarPedidoDisciplinas } from "../lib/pedir-disciplinas.js";
-import { esc, dataCurta, capaHTML, resumoMateriais, hojeISO } from "../lib/ui.js";
+import { esc, dataCurta, capaHTML, resumoMateriais, hojeISO, linkAula } from "../lib/ui.js";
 
 const CHECK = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 
@@ -23,7 +23,7 @@ areaAluno("aulas", async (ctx, main) => {
     ${aulas.length ? `<div class="grade">${aulas.map((a) => {
       const vista = !!progresso.aulasVistas[a.id];
       return `<article class="card-aula${a.data === hoje ? " hoje" : ""}">
-        <a class="card-link" href="aula.html?id=${encodeURIComponent(a.id)}">
+        <a class="card-link" href="${linkAula(a)}">
           ${capaHTML(a, { hoje: a.data === hoje })}
           <div class="corpo">
             <p class="rotulo">Aula ${esc(a.numero ?? "")}${a.data ? ` · ${esc(dataCurta(a.data))}` : ""}</p>

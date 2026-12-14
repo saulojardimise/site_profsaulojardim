@@ -3,7 +3,7 @@
 import { areaAluno } from "../lib/aluno-shell.js";
 import { salvarProgresso } from "../lib/aluno-dados.js";
 import { aulaEmDestaque } from "../lib/dados.js";
-import { esc, icone, dataLonga, dataRelativa, hojeISO, partesAviso } from "../lib/ui.js";
+import { esc, icone, dataLonga, dataRelativa, hojeISO, partesAviso, linkAula } from "../lib/ui.js";
 
 areaAluno("inicio", async (ctx, main) => {
   const pendentes = ctx.atividades().filter((a) => !a.entregue);
@@ -29,7 +29,7 @@ areaAluno("inicio", async (ctx, main) => {
 });
 
 const disciplinaDe = (aula, ctx) => ctx.disciplinaDe(aula);
-const linkAula = (a) => `aula.html?id=${encodeURIComponent(a.id)}`;
+
 const dois = (n) => String(n ?? "").padStart(2, "0");
 
 function painelProximaAula(ctx) {

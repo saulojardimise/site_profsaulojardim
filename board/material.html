@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Board</title>
+  <meta name="description" content="Board: transforme um PDF numa folha interativa para escrever junto com o aluno, ao vivo.">
+  <meta name="theme-color" content="#f4f8ff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="assets/css/brand.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="stylesheet" href="assets/css/board.css">
+</head>
+<body class="is-loading sou-prof">
+<div class="loader" role="status" aria-live="polite">
+  <span class="logo-board"><img class="logo-foto" src="../assets/img/saulo-perfil.jpg" alt="" width="32" height="32"> Board</span>
+  <span class="loader-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+</div>
+<main class="shell">
+  <header class="topbar">
+    <a class="logo-board" href="../prof-aulas.html" aria-label="Board — início"><img class="logo-foto" src="../assets/img/saulo-perfil.jpg" alt="" width="32" height="32"> Board</a>
+    <button class="icon-btn" id="sair" type="button"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#out"/></svg>Sair</button>
+  </header>
+
+  <div class="page-head">
+    <a class="back" href="../prof-aulas.html"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg>Aulas e materiais</a>
+    <div class="mat-title-row">
+      <textarea class="mat-title-input" id="titulo" rows="1" maxlength="160" aria-label="Título do material"></textarea>
+      <select class="input mat-nivel" id="nivel" aria-label="Nível">
+        <option value="">Sem nível</option><option>Iniciante</option><option>Básico</option><option>Intermediário</option><option>Avançado</option>
+      </select>
+    </div>
+    <p class="hello-sub" id="mat-info"></p>
+  </div>
+
+  <section class="panel" id="sec-folhas" aria-labelledby="t-folhas">
+    <h2 class="section-title" id="t-folhas">Boards dos alunos</h2>
+    <p class="hint">Cada aluno (ou turma) ganha uma cópia em branco deste Board. O original abaixo fica sempre em branco.</p>
+    <form class="nova-folha" id="f-nova" novalidate>
+      <input class="input" id="nova-nome" maxlength="80" placeholder="Nome do aluno ou da turma" aria-label="Nome do aluno ou da turma" autocomplete="off">
+      <button class="btn btn-primary" type="submit" id="nova-btn"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Criar Board do aluno</button>
+    </form>
+    <div class="folha-lista" id="folhas"></div>
+  </section>
+
+  <h2 class="section-title mat-original">Original</h2>
+
+  <div class="apresentacao" id="apres">
+  <div class="lousa-bar" id="bar">
+    <div class="seg" role="group" aria-label="Modo">
+      <button type="button" class="seg-btn" data-modo="testar" aria-pressed="true"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg>Testar</button>
+      <button type="button" class="seg-btn" data-modo="ajustar" aria-pressed="false"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#homework-plus"/></svg>Ajustar campos e links</button>
+    </div>
+    <div class="tools" id="tools" role="group" aria-label="Ferramentas">
+      <button type="button" class="tool tool-mover" data-tool="mover" aria-pressed="false" title="Setinha: clique para selecionar e arraste para mover textos, ✓/✗, traços e imagens (Delete apaga)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5l13.5 8.2-6.1 1.3 3.6 6.6-2.6 1.4-3.6-6.6L5.4 18.3z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="tool" data-tool="digitar" aria-pressed="true" title="Digitar nos campos">Aa</button>
+      <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
+      <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
+      <span class="tam" role="group" aria-label="Tamanho da letra e do traço">
+        <button type="button" class="tool tool-tam" id="menor" title="Menor (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <select class="tam-sel" id="tam-val" aria-label="Tamanho da letra" title="Tamanho da letra (clique para escolher)"></select>
+        <button type="button" class="tool tool-tam" id="maior" title="Maior (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6M21 9v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </span>
+      <button type="button" class="tool" data-tool="marca" aria-pressed="false" title="Marca-texto"><span class="hl-ico"></span></button>
+      <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço, texto, ✓/✗ ou imagem para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#eraser"/></svg></button>
+      <button type="button" class="tool tool-certo" data-tool="certo" aria-pressed="false" title="Marcar certo (✓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
+      <span class="cores" id="cores" hidden></span>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
+      <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool so-normal" id="btn-tela" title="Apresentar em tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="apres-nav" role="group" aria-label="Páginas">
+        <button type="button" class="tool" id="pg-ant" title="Página anterior (←)"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg></button>
+        <span class="apres-num" id="pg-num"><input class="pg-ir" id="pg-ir" type="text" inputmode="numeric" autocomplete="off" aria-label="Ir para a página" title="Digite a página e aperte Enter" value="1"><span id="pg-tot">/ 1</span></span>
+        <button type="button" class="tool" id="pg-prox" title="Próxima página (→)"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#chev"/></svg></button>
+      </span>
+      <button type="button" class="tool so-apres" id="btn-sair-tela" title="Sair da tela cheia (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="hint pen-hint" id="pen-hint" hidden>Um dedo desenha · dois dedos rolam a página</p>
+    <div class="ajuste-hint" id="ajuste-hint" hidden>
+      <div class="seg ajuste-tipo" role="radiogroup" aria-label="O que desenhar">
+        <button type="button" class="seg-btn" data-ajtipo="campo" aria-pressed="true">Campo de resposta</button>
+        <button type="button" class="seg-btn" data-ajtipo="link" aria-pressed="false">Link</button>
+      </div>
+      <p class="hint" id="aj-dica-campo">Arraste no vazio para criar um campo · arraste o campo para mover · puxe o canto para mudar o tamanho · × apaga. Campo alto vira caixa de texto de várias linhas. Tudo é salvo sozinho.</p>
+      <p class="hint" id="aj-dica-link" hidden>Arraste no vazio para criar o botão do link (vídeo, site, música…) · clique num link para trocar o endereço · arraste para mover · × apaga. Vale para todas as cópias dos alunos.</p>
+    </div>
+  </div>
+
+  <div id="paginas" class="mat-paginas"></div>
+  </div>
+
+  <section class="danger-zone mat-danger">
+    <div class="danger-row">
+      <div><b>Excluir Board</b><small>Apaga as páginas, os campos e todos os Boards dos alunos feitos com ele.</small></div>
+      <button class="btn danger-solid" type="button" id="btn-del"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg>Excluir</button>
+    </div>
+  </section>
+  <footer class="foot"><span class="eyebrow">Board · grátis e de código aberto</span></footer>
+</main>
+<dialog class="sheet" id="dlg-link" aria-labelledby="lk-title">
+  <form class="sheet-form" id="f-link" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Board</span><h2 id="lk-title">Link no Board</h2></div>
+      <button class="icon-x" type="button" data-lk-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div class="field">
+        <label for="lk-url">Endereço (link)</label>
+        <input class="input" id="lk-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="lk-t">Texto do botão <span class="opt-label">(opcional)</span></label>
+        <input class="input" id="lk-t" maxlength="40" placeholder="Ex.: Vídeo, Música, Site" autocomplete="off">
+      </div>
+      <div class="alert" id="lk-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-lk-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="lk-save">Salvar link</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="assets/js/pages/material.js"></script>
+</body>
+</html>

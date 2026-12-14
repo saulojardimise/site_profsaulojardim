@@ -1,6 +1,7 @@
 // Dados da área do aluno: cadastro, turmas, aulas da turma, avisos, notas e progresso.
 import { fb } from "./firebase.js";
 import { INSTITUICAO_POR_DOMINIO } from "../config.js";
+import { mesclar } from "./programacao.js";
 import { hojeISO } from "./ui.js";
 
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -105,11 +106,22 @@ export async function lerTurmas(ids) {
 
 // ---------- aulas das disciplinas do aluno (publicadas) ----------
 export async function aulasDasTurmas(ids) {
+  if (!ids.length) return [];
   const { db, fs } = await fb();
-  const snap = await fs.getDocs(fs.query(fs.collection(db, "aulas"), fs.where("status", "==", "publicada")));
-  return lista(snap)
-    .filter((a) => !a.turma || a.turma === "todas" || ids.includes(a.turma))
-    .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || String(a.data).localeCompare(String(b.data)));
+  const col = fs.collection(db, "programacao");
+  const progs = (await Promise.all(ids.map((id) => fs.getDocs(fs.query(col, fs.where("turma", "==", id), fs.where("status", "==", "liberada"))).then(lista).catch((e) => { console.error(e); return []; })))).flat();
+  const aulas = await lerAulasBiblioteca([...new Set(progs.map((p) => p.aula))]);
+  return progs.map((p) => { const a = aulas.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; })
+    .filter(Boolean)
+    .sort((a, b) => String(a.data || "9").localeCompare(String(b.data || "9")) || (a.numero ?? 0) - (b.numero ?? 0));
+}
+
+/** Aulas da biblioteca pelo id. */
+export async function lerAulasBiblioteca(ids) {
+  if (!ids.length) return [];
+  const { db, fs } = await fb();
+  const res = await Promise.all(ids.map((id) => fs.getDoc(fs.doc(db, "aulas", id)).catch(() => null)));
+  return res.filter((s) => s && s.exists()).map((s) => ({ id: s.id, ...s.data() }));
 }
 
 // ---------- avisos (gerais + das disciplinas do aluno) ----------
@@ -179,7 +191,7 @@ export function atividadesDasAulas(aulas, feitas = {}, listas = []) {
   for (const a of aulas) {
     (a.materiais || []).forEach((m, i) => {
       if (!m?.prazo) return;
-      const chave = `${a.id}:${i}`;
+      const chave = `${a.id}:${m._i ?? i}`;
       const prazo = String(m.prazo).slice(0, 10);
       itens.push({ chave, aula: a, material: m, prazo, entregue: !!feitas[chave], dias: dias(prazo), turma: a.turma });
     });

@@ -107,9 +107,12 @@ export function capaHTML(aula, { hoje = false, disciplina = false } = {}) {
   </div>`;
 }
 
+/** Endereço da página da aula (com a turma, para abrir o Board certo). */
+export const linkAula = (aula) => `aula.html?id=${encodeURIComponent(aula.id)}${aula.turma ? `&t=${encodeURIComponent(aula.turma)}` : ""}`;
+
 /** Cartão da grade de aulas. */
 export function cardAulaHTML(aula, hoje = false) {
-  return `<a class="card-aula${hoje ? " hoje" : ""}" href="aula.html?id=${encodeURIComponent(aula.id)}">
+  return `<a class="card-aula${hoje ? " hoje" : ""}" href="${linkAula(aula)}">
     ${capaHTML(aula, { hoje })}
     <div class="corpo">
       <p class="rotulo">Aula ${esc(aula.numero ?? "")}</p>

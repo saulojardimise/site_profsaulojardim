@@ -2,6 +2,7 @@
 import { fb } from "./firebase.js";
 import { emailInstitucional } from "./auth.js";
 import { normalizarAluno } from "./aluno-dados.js";
+import { mesclar, idProgramacao } from "./programacao.js";
 
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 const agoraISO = () => new Date().toISOString();
@@ -34,6 +35,7 @@ export const listarTurmas = async () => (await todos("turmas"))
 export function salvarTurma(id, t) {
   const d = {
     instituicao: String(t.instituicao || "").trim().slice(0, 80),
+    disciplinaId: String(t.disciplinaId || ""),
     disciplina: String(t.disciplina || "").trim().slice(0, 120),
     nome: String(t.nome || "").trim().slice(0, 80),
     semestre: String(t.semestre || "").trim().slice(0, 20),
@@ -99,26 +101,59 @@ export async function preCadastrar({ email, nome = "", turmas }, alunos, existen
 }
 export const apagarPrecadastro = (email) => apagar("precadastros", String(email).toLowerCase());
 
-// ---------- aulas ----------
-export const listarAulas = async () => (await todos("aulas"))
-  .sort((a, b) => String(a.turma || "").localeCompare(String(b.turma || "")) || (a.numero ?? 0) - (b.numero ?? 0));
-export function salvarAula(id, a, anterior) {
+// ---------- biblioteca: disciplinas e aulas (permanentes, sem semestre) ----------
+export const listarDisciplinas = async () => (await todos("disciplinas"))
+  .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+export function salvarDisciplina(id, d, anterior) {
+  return gravar("disciplinas", id, {
+    nome: String(d.nome || "").trim().slice(0, 120), descricao: String(d.descricao || "").slice(0, 2000),
+    criado_em: anterior?.criado_em || agoraISO(), atualizado_em: agoraISO(),
+  });
+}
+export const apagarDisciplina = (id) => apagar("disciplinas", id);
+
+/** Aulas da biblioteca (todas as disciplinas). */
+export const listarBiblioteca = async () => (await todos("aulas"))
+  .filter((a) => a.disciplinaId) // aulas no formato antigo (presas a uma turma) ficam de fora
+  .sort((a, b) => String(a.disciplinaId).localeCompare(String(b.disciplinaId)) || (a.numero ?? 0) - (b.numero ?? 0));
+export function salvarAulaBiblioteca(id, a, anterior) {
   const d = {
-    turma: a.turma || "", disciplina: String(a.disciplina || "").slice(0, 120),
+    disciplinaId: a.disciplinaId, disciplina: String(a.disciplina || "").slice(0, 120),
     numero: Number(a.numero) || 0, titulo: String(a.titulo || "").trim().slice(0, 160),
-    descricao: String(a.descricao || "").slice(0, 5000), data: a.data || "", hora: String(a.hora || "").slice(0, 40),
-    status: a.status === "publicada" ? "publicada" : "rascunho", cor: a.cor === "cobalto" ? "cobalto" : "marinho",
-    materiais: (a.materiais || []).slice(0, 30).map((m) => {
-      const x = { tipo: m.tipo, titulo: String(m.titulo || "").slice(0, 120), url: String(m.url || "").trim().slice(0, 1000) };
-      if (m.prazo) x.prazo = m.prazo;
-      return x;
-    }),
+    descricao: String(a.descricao || "").slice(0, 5000), cor: a.cor === "cobalto" ? "cobalto" : "marinho",
+    board: a.board ? { material: a.board.material, paginas: Number(a.board.paginas) || 0, capa: String(a.board.capa || "").slice(0, 120000), titulo: String(a.board.titulo || "").slice(0, 160) } : null,
+    materiais: (a.materiais || []).slice(0, 30).map((m) => ({ tipo: m.tipo, titulo: String(m.titulo || "").slice(0, 120), url: String(m.url || "").trim().slice(0, 1000) })),
     criado_em: anterior?.criado_em || agoraISO(), atualizado_em: agoraISO(),
   };
   return gravar("aulas", id, d);
 }
-export const apagarAula = (id) => apagar("aulas", id);
-export const mudarStatusAula = (id, status) => atualizar("aulas", id, { status, atualizado_em: agoraISO() });
+export const apagarAulaBiblioteca = (id) => apagar("aulas", id);
+
+// ---------- programação da turma (semestre) ----------
+export const listarProgramacao = () => todos("programacao");
+export function salvarProgramacao(p) {
+  const d = {
+    turma: p.turma, aula: p.aula, disciplinaId: p.disciplinaId || "",
+    status: p.status === "liberada" ? "liberada" : "oculta",
+    data: p.data || "", hora: String(p.hora || "").slice(0, 40),
+    prazos: Object.fromEntries(Object.entries(p.prazos || {}).filter(([, v]) => v)),
+    folha: p.folha || "", folhaMaterial: p.folhaMaterial || "",
+    atualizado_em: agoraISO(),
+  };
+  return gravar("programacao", idProgramacao(p.turma, p.aula), d);
+}
+export const apagarProgramacao = (turma, aula) => apagar("programacao", idProgramacao(turma, aula));
+
+/**
+ * Aulas "mescladas" de todas as turmas (aula da biblioteca + programação da turma),
+ * no formato que Início, Listas, Entregas e Notas já usam: { id, turma, data, status, materiais… }.
+ */
+export async function listarAulas() {
+  const [bib, prog] = await Promise.all([listarBiblioteca(), listarProgramacao()]);
+  return prog.map((p) => { const a = bib.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; })
+    .filter(Boolean)
+    .sort((a, b) => String(a.turma).localeCompare(String(b.turma)) || (a.numero ?? 0) - (b.numero ?? 0));
+}
 
 // ---------- avisos ----------
 export const listarAvisos = async () => (await todos("avisos"))
@@ -200,7 +235,7 @@ export async function progressoDe(uid) {
 export function atividadesDaTurma(turma, aulas, listas) {
   const itens = [];
   aulas.filter((a) => a.turma === turma).forEach((a) => (a.materiais || []).forEach((m, i) => {
-    if (m.prazo) itens.push({ id: `${a.id}:${i}`, titulo: m.titulo || "Atividade", prazo: m.prazo, origem: `Aula ${a.numero ?? ""} · ${a.titulo}`, publicada: a.status === "publicada" });
+    if (m.prazo) itens.push({ id: `${a.id}:${m._i ?? i}`, titulo: m.titulo || "Atividade", prazo: m.prazo, origem: `Aula ${a.numero ?? ""} · ${a.titulo}`, publicada: a.status === "publicada" });
   }));
   listas.filter((l) => l.turma === turma && l.prazo).forEach((l) => itens.push({ id: `lista:${l.id}`, titulo: l.titulo, prazo: l.prazo, origem: "Lista de exercícios", publicada: l.status === "publicada" }));
   return itens.sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)));

@@ -2,7 +2,7 @@
 import { modoDemo } from "../lib/firebase.js";
 import { aulasPublicas, avisosPublicos, aulaEmDestaque } from "../lib/dados.js";
 import { indicadores } from "../lib/bcb.js";
-import { esc, dataCurta, capaHTML, chipMaterial, cardAulaHTML, hojeISO, registrarSW } from "../lib/ui.js";
+import { esc, dataCurta, capaHTML, chipMaterial, cardAulaHTML, hojeISO, registrarSW, linkAula } from "../lib/ui.js";
 
 const $ = (id) => document.getElementById(id);
 let todas = [];
@@ -33,7 +33,7 @@ function mostrarDestaque(aulas) {
   const botoes = { hoje: "Abrir aula de hoje", proxima: "Ver próxima aula", ultima: "Abrir última aula" };
   $("destaque-rotulo").textContent = rotulos[tipo];
   $("destaque-data").textContent = [dataCurta(aula.data), aula.hora].filter(Boolean).join(" · ");
-  const link = `aula.html?id=${encodeURIComponent(aula.id)}`;
+  const link = linkAula(aula);
   $("destaque-corpo").innerHTML = `
     <a href="${link}" aria-label="Abrir ${esc(aula.titulo)}">${capaHTML(aula, { disciplina: true })}</a>
     <p class="aula-hoje-nome"><a href="${link}">Aula ${esc(aula.numero ?? "")} · ${esc(aula.titulo)}</a></p>
