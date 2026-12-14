@@ -5,7 +5,7 @@
 //   liberadas, em que data, prazos dos materiais e o Board da turma para apresentar.
 import { areaProfessor, avisar, confirmarDuasVezes } from "../lib/prof-shell.js";
 import {
-  listarDisciplinas, salvarDisciplina, apagarDisciplina, listarBiblioteca, salvarAulaBiblioteca, apagarAulaBiblioteca,
+  listarDisciplinas, salvarDisciplina, apagarDisciplina, INSTITUICOES, instDaDisciplina, listarBiblioteca, salvarAulaBiblioteca, apagarAulaBiblioteca,
   listarProgramacao, salvarProgramacao, apagarProgramacao, salvarTurma, rotuloTurma,
 } from "../lib/prof-dados.js";
 import { idProgramacao, linkFolha } from "../lib/programacao.js";
@@ -37,7 +37,7 @@ areaProfessor("aulas", async (ctx, main) => {
     main.innerHTML = `
       <div class="saudacao"><div><h1>Aulas e materiais</h1><p>Sua biblioteca de aulas por disciplina (vale para todo semestre) e a programação de cada turma.</p></div></div>
       <div class="abas-int" role="tablist" aria-label="Seções">${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}">${a.rotulo}</a>`).join("")}</div>
-      <div id="aba"></div>`;
+      <div id="aba" class="aba-pilha"></div>`;
     (aba === "programacao" ? abaProgramacao : abaBiblioteca)(main.querySelector("#aba"));
   };
   window.addEventListener("hashchange", () => { estado.editando = null; desenhar(); });
@@ -47,17 +47,18 @@ areaProfessor("aulas", async (ctx, main) => {
     const d = discDe(estado.disc);
     el.innerHTML = `
       <section class="cartao" aria-labelledby="t-disc">
-        <div class="cartao-topo"><h2 id="t-disc">Disciplinas</h2>
+        <div class="cartao-topo"><div><h2 id="t-disc">Disciplinas</h2><p class="legenda">Cada disciplina pode ser lecionada em mais de uma instituição.</p></div>
           <button class="btn btn-gelo btn-pequeno" type="button" id="nova-disc">${icone("novo")}Nova disciplina</button></div>
-        ${disciplinas.length ? `<div class="chips-disc" role="list">${disciplinas.map((x) => `<button type="button" role="listitem" class="chip-disc" data-disc="${esc(x.id)}" aria-pressed="${x.id === estado.disc}">${esc(x.nome)} <span class="legenda">${aulasDa(x.id).length}</span></button>`).join("")}</div>`
+        ${disciplinas.length ? `<div class="chips-disc" role="list">${disciplinas.map((x) => `<button type="button" role="listitem" class="chip-disc" data-disc="${esc(x.id)}" aria-pressed="${x.id === estado.disc}"><span>${esc(x.nome)}</span>${instDaDisciplina(x, ctx.turmas).map((i) => `<span class="tag-inst">${esc(i)}</span>`).join("")}<span class="contagem" title="Aulas">${aulasDa(x.id).length}</span></button>`).join("")}</div>`
           : '<p class="vazio">Crie a primeira disciplina para começar a montar a biblioteca.</p>'}
         ${estado.novaDisc || estado.editDisc ? formDisciplina() : ""}
       </section>
       ${d ? `
-        <div class="saudacao" style="margin-top:4px"><div><h2 class="titulo-sec">${esc(d.nome)}</h2>
+        <div class="saudacao cab-disc"><div><h2 class="titulo-sec">${esc(d.nome)}</h2>
+          <p class="insts-disc">${instDaDisciplina(d, ctx.turmas).length ? instDaDisciplina(d, ctx.turmas).map((i) => `<span class="tag-inst">${esc(i)}</span>`).join("") : '<span class="legenda">Nenhuma instituição marcada</span>'}</p>
           <p>${aulasDa(d.id).length} ${aulasDa(d.id).length === 1 ? "aula" : "aulas"}${turmasDa(d.id).length ? ` · usada por ${turmasDa(d.id).map((t) => esc([t.instituicao, t.nome, t.semestre].filter(Boolean).join(" "))).join(", ")}` : " · nenhuma turma usa ainda"}</p></div>
           <div class="acoes" style="margin:0">
-            <button class="btn btn-gelo btn-pequeno" type="button" id="editar-disc">${icone("lapis")}Renomear</button>
+            <button class="btn btn-gelo btn-pequeno" type="button" id="editar-disc">${icone("lapis")}Editar disciplina</button>
             ${!aulasDa(d.id).length && !turmasDa(d.id).length ? `<button class="btn btn-perigo btn-pequeno" type="button" id="apagar-disc">${icone("lixo")}<span>Apagar disciplina</span></button>` : ""}
             <button class="btn btn-principal" type="button" id="nova-aula">${icone("novo")}Nova aula</button>
           </div></div>
@@ -104,6 +105,9 @@ areaProfessor("aulas", async (ctx, main) => {
         <label class="campo"><span>${d ? "Nome da disciplina" : "Nova disciplina"}</span><input name="nome" maxlength="120" value="${esc(d?.nome || "")}" placeholder="Introdução à Economia" required></label>
         <label class="campo"><span>Descrição <em class="opcional">(opcional)</em></span><input name="descricao" maxlength="2000" value="${esc(d?.descricao || "")}"></label>
       </div>
+      <fieldset class="campo grupo-inst"><legend>Onde é lecionada <em class="opcional">(marque uma ou mais)</em></legend>
+        <div class="opcoes-inst">${[...new Set([...INSTITUICOES, ...instDaDisciplina(d, ctx.turmas)])].map((i) => `<label class="check check-simples"><input type="checkbox" name="inst" value="${esc(i)}"${instDaDisciplina(d, ctx.turmas).includes(i) ? " checked" : ""}><span>${esc(i)}</span></label>`).join("")}</div>
+      </fieldset>
       <p class="erro" role="alert" hidden></p>
       <div class="acoes" style="margin:0"><button class="btn btn-principal btn-pequeno" type="submit">${d ? "Salvar" : "Criar disciplina"}</button><button class="btn btn-gelo btn-pequeno" type="button" id="cancelar-disc">Cancelar</button></div>
     </form>`;
@@ -115,14 +119,16 @@ areaProfessor("aulas", async (ctx, main) => {
       ev.preventDefault();
       const nome = f.nome.value.trim(), erro = f.querySelector(".erro");
       if (nome.length < 2) { erro.textContent = "Dê um nome à disciplina."; erro.hidden = false; return; }
+      const instituicoes = [...f.querySelectorAll("[name=inst]:checked")].map((c) => c.value);
+      if (!instituicoes.length) { erro.textContent = "Marque pelo menos uma instituição."; erro.hidden = false; return; }
       const ant = estado.editDisc ? discDe(estado.editDisc) : null;
       try {
-        const id = await salvarDisciplina(ant?.id, { nome, descricao: f.descricao.value }, ant);
+        const id = await salvarDisciplina(ant?.id, { nome, descricao: f.descricao.value, instituicoes }, ant);
         if (ant) {
-          Object.assign(ant, { nome, descricao: f.descricao.value });
+          Object.assign(ant, { nome, descricao: f.descricao.value, instituicoes });
           // turmas guardam o nome da disciplina: atualiza
           for (const t of turmasDa(ant.id)) { t.disciplina = nome; await salvarTurma(t.id, t).catch(() => {}); }
-        } else disciplinas.push({ id, nome, descricao: f.descricao.value });
+        } else disciplinas.push({ id, nome, descricao: f.descricao.value, instituicoes });
         disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
         estado.disc = id; estado.novaDisc = false; estado.editDisc = null;
         avisar(ant ? "Disciplina atualizada." : "Disciplina criada."); desenhar();

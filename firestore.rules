@@ -120,9 +120,10 @@ service cloud.firestore {
     match /disciplinas/{id} {
       allow read: if logado();
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['nome', 'descricao', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['nome', 'descricao', 'instituicoes', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.nome, 120)
-        && textoOpc(request.resource.data, 'descricao', 2000);
+        && textoOpc(request.resource.data, 'descricao', 2000)
+        && listaOpc(request.resource.data, 'instituicoes', 10);
       allow delete: if professor();
     }
 

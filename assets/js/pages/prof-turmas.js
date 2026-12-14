@@ -1,7 +1,7 @@
 // prof-turmas.html: Turmas e alunos, em quatro abas (#turmas, #alunos, #solicitacoes, #precadastros).
 import { areaProfessor, avisar, confirmarDuasVezes, atualizarContadorSolic, contarSolicitacoes } from "../lib/prof-shell.js";
 import {
-  salvarTurma, apagarTurma, rotuloTurma, listarDisciplinas, salvarDisciplina, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
+  salvarTurma, apagarTurma, rotuloTurma, listarDisciplinas, salvarDisciplina, INSTITUICOES, instDaDisciplina, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
   listarPrecadastros, preCadastrar, apagarPrecadastro,
 } from "../lib/prof-dados.js";
 import { emailInstitucional, listaDominios } from "../lib/auth.js";
@@ -13,7 +13,6 @@ const ABAS = [
   { id: "solicitacoes", rotulo: "Solicitações" },
   { id: "precadastros", rotulo: "Pré-cadastros" },
 ];
-const INSTITUICOES = ["UFF", "ISECENSA", "UENF"];
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 areaProfessor("turmas", async (ctx, main) => {
@@ -58,7 +57,7 @@ areaProfessor("turmas", async (ctx, main) => {
           </div>
           <label class="campo"><span>Disciplina (da biblioteca de aulas)</span>
             <select name="disciplinaId">
-              ${disciplinas.map((d) => `<option value="${esc(d.id)}"${d.id === t?.disciplinaId || (!t?.disciplinaId && t && d.nome === t.disciplina) ? " selected" : ""}>${esc(d.nome)}</option>`).join("")}
+              ${disciplinas.map((d) => `<option value="${esc(d.id)}"${d.id === t?.disciplinaId || (!t?.disciplinaId && t && d.nome === t.disciplina) ? " selected" : ""}>${esc(d.nome)}${instDaDisciplina(d, ctx.turmas).length ? ` (${esc(instDaDisciplina(d, ctx.turmas).join(", "))})` : ""}</option>`).join("")}
               <option value="__nova"${!disciplinas.length ? " selected" : ""}>Nova disciplina…</option>
             </select></label>
           <label class="campo" id="campo-nova-disc"${disciplinas.length ? " hidden" : ""}><span>Nome da nova disciplina</span><input name="disciplina" maxlength="120" value="${esc(!disciplinas.length ? t?.disciplina || "" : "")}" placeholder="Introdução à Economia"></label>
@@ -104,8 +103,15 @@ areaProfessor("turmas", async (ctx, main) => {
       if (nova && f.disciplina.value.trim().length < 2) { erro.textContent = "Informe o nome da nova disciplina."; erro.hidden = false; f.disciplina.focus(); return; }
       if (f.varias.checked && !f.nome.value.trim()) { erro.textContent = "Dê um nome a esta turma (ex.: Turma A) ou desmarque a opção."; erro.hidden = false; f.nome.focus(); return; }
       let discId = f.disciplinaId.value, discNome = disciplinas.find((d) => d.id === discId)?.nome || "";
+      if (!nova) { // a disciplina passa a constar também nesta instituição
+        const dd = disciplinas.find((d) => d.id === discId), insts = instDaDisciplina(dd, ctx.turmas);
+        if (dd && instituicao && !(dd.instituicoes || []).includes(instituicao)) {
+          dd.instituicoes = [...new Set([...insts, instituicao])];
+          await salvarDisciplina(dd.id, dd, dd).catch((e) => console.error(e));
+        }
+      }
       if (nova) {
-        try { discNome = f.disciplina.value.trim(); discId = await salvarDisciplina(null, { nome: discNome }); disciplinas.push({ id: discId, nome: discNome }); disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); }
+        try { discNome = f.disciplina.value.trim(); discId = await salvarDisciplina(null, { nome: discNome, instituicoes: instituicao ? [instituicao] : [] }); disciplinas.push({ id: discId, nome: discNome, instituicoes: instituicao ? [instituicao] : [] }); disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); }
         catch (e) { console.error(e); erro.textContent = "Não foi possível criar a disciplina."; erro.hidden = false; return; }
       }
       const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, criado_em: t?.criado_em };

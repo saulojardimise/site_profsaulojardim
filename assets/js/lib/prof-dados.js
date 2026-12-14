@@ -107,10 +107,15 @@ export const listarDisciplinas = async () => (await todos("disciplinas"))
 export function salvarDisciplina(id, d, anterior) {
   return gravar("disciplinas", id, {
     nome: String(d.nome || "").trim().slice(0, 120), descricao: String(d.descricao || "").slice(0, 2000),
+    instituicoes: [...new Set((d.instituicoes || []).map((x) => String(x).trim().slice(0, 80)).filter(Boolean))].slice(0, 10),
     criado_em: anterior?.criado_em || agoraISO(), atualizado_em: agoraISO(),
   });
 }
 export const apagarDisciplina = (id) => apagar("disciplinas", id);
+export const INSTITUICOES = ["UFF", "UENF", "ISECENSA"];
+/** Instituições da disciplina; disciplinas antigas sem a lista usam as das turmas ligadas a ela. */
+export const instDaDisciplina = (d, turmas = []) => (!d ? [] : d.instituicoes?.length ? d.instituicoes
+  : [...new Set(turmas.filter((t) => t.disciplinaId && t.disciplinaId === d.id).map((t) => t.instituicao).filter(Boolean))]);
 
 /** Aulas da biblioteca (todas as disciplinas). */
 export const listarBiblioteca = async () => (await todos("aulas"))

@@ -529,7 +529,7 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 /* ---------- biblioteca de aulas e programação ---------- */
 .titulo-sec { font-size: 26px; }
 .chips-disc { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip-disc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: var(--r-pilula); border: 1px solid #C9D8EE; background: var(--cartao); font: inherit; font-weight: 700; color: var(--tinta); cursor: pointer; }
+.chip-disc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 44px; padding: 8px 10px 8px 16px; text-align: left; border-radius: var(--r-pilula); border: 1px solid #C9D8EE; background: var(--cartao); font: inherit; font-weight: 700; color: var(--tinta); cursor: pointer; }
 .chip-disc:hover { border-color: var(--cobalto); }
 .chip-disc[aria-pressed="true"] { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
 .chip-disc[aria-pressed="true"] .legenda { color: #DCEBFF; }
@@ -560,3 +560,24 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 }
 
 .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace !important; font-size: 14px !important; }
+
+/* biblioteca: respiro e instituições */
+.aba-pilha { display: flex; flex-direction: column; gap: 24px; }
+.cartao-topo { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; margin-bottom: 20px; }
+.cartao-topo h2 { margin: 0; }
+.cartao-topo .legenda { margin-top: 4px; }
+.chips-disc { gap: 10px; }
+.tag-inst { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--r-pilula); background: #E8F0FF; color: var(--cobalto); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
+.chip-disc .contagem { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--fundo); color: var(--texto-2); font-size: 13px; }
+.chip-disc[aria-pressed="true"] .tag-inst { background: rgba(255,255,255,.18); color: #fff; }
+.chip-disc[aria-pressed="true"] .contagem { background: rgba(255,255,255,.2); color: #fff; }
+.form-disc { margin-top: 24px; padding-top: 24px; gap: 18px; }
+.grupo-inst { border: 0; padding: 0; margin: 0; }
+.grupo-inst legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 15px; }
+.opcoes-inst { display: flex; flex-wrap: wrap; gap: 10px; }
+.opcoes-inst .check { padding: 10px 16px; border: 1px solid #C9D8EE; border-radius: 12px; background: #fff; font-weight: 700; }
+.opcoes-inst .check:has(input:checked) { border-color: var(--cobalto); background: #F0F5FF; }
+.cab-disc { padding-top: 8px; align-items: flex-end; }
+.cab-disc .titulo-sec { line-height: 1.2; }
+.cab-disc p { margin-top: 8px; }
+.insts-disc { display: flex; flex-wrap: wrap; gap: 6px; }
