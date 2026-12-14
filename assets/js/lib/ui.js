@@ -135,3 +135,28 @@ export function partesAviso(a) {
   return { titulo: primeira, corpo: resto.join("\n").trim() };
 }
 
+
+/** Reduz uma foto escolhida pelo aluno para um quadrado JPEG leve (data URL), para guardar no banco. */
+export function fotoReduzida(arquivo, lado = 256) {
+  return new Promise((ok, falha) => {
+    if (!arquivo || !/^image\//.test(arquivo.type)) return falha(new Error("tipo"));
+    const url = URL.createObjectURL(arquivo), img = new Image();
+    img.onload = () => {
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement("canvas"); c.width = c.height = lado;
+      c.getContext("2d").drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, lado, lado);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); falha(new Error("imagem")); };
+    img.src = url;
+  });
+}
+/** Foto do aluno (a dele ou a do Google) ou as iniciais. */
+export function avatarHTML(aluno, user, cls = "avatar-foto") {
+  const f = aluno?.foto || user?.photoURL;
+  const seguro = f && (/^https:\/\//.test(f) || /^data:image\/(jpeg|png|webp);base64,/.test(f));
+  return seguro
+    ? `<img class="${cls}" src="${esc(f)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="${cls} avatar-letras" aria-hidden="true">${esc(iniciais(aluno?.nome || user?.displayName))}</span>`;
+}

@@ -14,7 +14,7 @@ areaAluno("avisos", async (ctx, main) => {
           <span class="linha-txt">
             <span class="linha-titulo" style="display:block">${esc(titulo)}</span>
             ${corpo ? `<span class="aviso-corpo" style="display:block">${esc(corpo)}</span>` : ""}
-            <span class="legenda" style="display:block;margin-top:6px">${a.turma === "todas" ? "Para todos" : esc(ctx.turma?.nome || "Sua turma")}</span>
+            <span class="legenda" style="display:block;margin-top:6px">${a.turma === "todas" ? "Para todos" : esc(ctx.disciplinaDe({ turma: a.turma }) || "Sua disciplina")}</span>
           </span>
           ${a.data ? `<span class="selo-data">${esc(dataRelativa(a.data))}</span>` : ""}
         </div></li>`;

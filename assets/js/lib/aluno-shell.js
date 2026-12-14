@@ -4,8 +4,8 @@
 // o topo com caminho, sino e iniciais, e chama a página.
 import { modoDemo } from "./firebase.js";
 import { observarUsuario, entrarComGoogle, sair, ehProfessor, erroLogin, emailInstitucional, listaDominios } from "./auth.js";
-import { meuCadastro, criarCadastro, turmasAtivas, turma as lerTurma, aulasDaTurma, meuProgresso, avisosDaTurma, atividadesDasAulas } from "./aluno-dados.js";
-import { esc, icone, iniciais, registrarSW } from "./ui.js";
+import { meuCadastro, criarCadastro, turmasAtivas, lerTurmas, idsTurmas, aulasDasTurmas, meuProgresso, avisosDasTurmas, atividadesDasAulas } from "./aluno-dados.js";
+import { esc, icone, iniciais, registrarSW, avatarHTML, fotoReduzida } from "./ui.js";
 
 const PAGINAS = [
   { id: "inicio", rotulo: "Início", href: "aluno.html" },
@@ -58,15 +58,20 @@ export function areaAluno(pagina, render) {
 
       // dados que várias páginas usam: carregados uma vez só
       const falha = (v) => (e) => { console.error(e); return v; };
-      const [t, aulas, progresso, avisos] = await Promise.all([
-        lerTurma(aluno.turma).catch(falha(null)),
-        aulasDaTurma(aluno.turma).catch(falha([])),
+      const ids = idsTurmas(aluno);
+      const [turmas, aulas, progresso, avisos] = await Promise.all([
+        lerTurmas(ids).catch(falha([])),
+        aulasDasTurmas(ids).catch(falha([])),
         meuProgresso(user.uid).catch(falha({ aulasVistas: {}, feitas: {} })),
-        avisosDaTurma(aluno.turma, 30).catch(falha([])),
+        avisosDasTurmas(ids, 30).catch(falha([])),
       ]);
       if (vez !== atual) return;
       const ctx = {
-        user, aluno, turma: t, aulas, progresso, avisos,
+        user, aluno, turmas, aulas, progresso, avisos,
+        turmaDe: (id) => turmas.find((t) => t.id === id) || null,
+        /** "Introdução à Economia" (a disciplina da turma) ou o nome da turma */
+        disciplinaDe: (aula) => aula?.disciplina || turmas.find((t) => t.id === aula?.turma)?.disciplina || turmas.find((t) => t.id === aula?.turma)?.nome || (turmas.length === 1 ? (turmas[0].disciplina || turmas[0].nome) : ""),
+        nomesDisciplinas: () => turmas.map((t) => t.disciplina || t.nome).join(" · "),
         nome: primeiroNome(aluno.nome || user.displayName),
         atividades: () => atividadesDasAulas(aulas, progresso.feitas),
       };
@@ -154,40 +159,76 @@ function telaDominio(app, user) {
 async function telaCadastro(app, user) {
   let turmas = [];
   try { turmas = await turmasAtivas(); } catch (e) { console.error(e); }
-  const opcoes = turmas.map((t) => `<option value="${esc(t.id)}">${esc(t.nome)}${t.semestre ? ` · ${esc(t.semestre)}` : ""}</option>`).join("");
-  app.innerHTML = cartaoSimples("Complete seu cadastro", `
-    <p>Confira seu nome e escolha a sua turma. Depois, o professor aprova o cadastro.</p>
+  let foto = user.photoURL || "";
+  const hoje = new Date();
+  const maxNasc = `${hoje.getFullYear() - 10}-12-31`;
+  app.innerHTML = cartaoSimples("Primeiro acesso", `
+    <p>Complete o seu cadastro e marque as disciplinas que você cursa. Depois, o professor aprova o cadastro.</p>
     <form id="form-cadastro" class="formulario" novalidate>
+      <div class="foto-campo">
+        <span id="foto-previa">${avatarHTML({ foto, nome: user.displayName }, user, "foto-previa")}</span>
+        <div class="foto-botoes">
+          <label class="btn btn-gelo btn-pequeno">Trocar foto<input type="file" accept="image/*" id="foto-arquivo" class="sr-only"></label>
+          ${user.photoURL ? '<button class="link" type="button" id="foto-google" hidden>Usar a do Google</button>' : ""}
+        </div>
+      </div>
       <label class="campo"><span>Nome completo</span>
         <input name="nome" required maxlength="80" autocomplete="name" value="${esc(user.displayName || "")}"></label>
-      <label class="campo"><span>Turma</span>
-        <select name="turma" ${turmas.length ? "required" : ""}>
-          ${turmas.length ? '<option value="">Escolha a turma</option>' : ""}
-          ${opcoes}
-          <option value="${turmas.length ? "?" : ""}">Não encontrei minha turma</option>
-        </select></label>
-      <p class="ajuda">Entrando como ${esc(user.email)}</p>
+      <label class="campo"><span>E-mail institucional</span><input value="${esc(user.email)}" readonly></label>
+      <div class="campos-2">
+        <label class="campo"><span>Data de nascimento</span>
+          <input name="nascimento" type="date" required min="1930-01-01" max="${maxNasc}" autocomplete="bday"></label>
+        <label class="campo"><span>Matrícula</span>
+          <input name="matricula" required maxlength="30" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <label class="campo"><span>Curso</span>
+        <input name="curso" required maxlength="80" placeholder="Ciências Econômicas"></label>
+      <label class="campo"><span>Telefone / WhatsApp <em class="opcional">(opcional)</em></span>
+        <input name="telefone" type="tel" maxlength="20" autocomplete="tel" placeholder="(22) 99999-9999"></label>
+      <fieldset class="campo disciplinas">
+        <legend>Disciplinas que você cursa</legend>
+        ${turmas.length ? `<div class="checks">${turmas.map((t) => `
+          <label class="check"><input type="checkbox" name="turmas" value="${esc(t.id)}">
+            <span><strong>${esc(t.disciplina || t.nome)}</strong>${[t.disciplina ? t.nome : "", t.semestre].filter(Boolean).length ? `<small>${esc([t.disciplina ? t.nome : "", t.semestre].filter(Boolean).join(" · "))}</small>` : ""}</span>
+          </label>`).join("")}</div>
+          <p class="ajuda">Marque todas as que você cursa com o professor.</p>`
+        : '<p class="ajuda">Ainda não há disciplinas abertas. Envie o cadastro assim mesmo: o professor inclui você na disciplina certa.</p>'}
+      </fieldset>
+      <p class="ajuda">Seus dados ficam visíveis só para você e para o professor, e servem apenas para as aulas.</p>
       <p class="erro" id="erro" role="alert" hidden></p>
       <button class="btn btn-principal btn-largo" type="submit">Enviar cadastro</button>
     </form>
-    <p class="nota-rodape"><button class="link" type="button" id="btn-sair">Usar outra conta</button></p>`);
+    <p class="nota-rodape"><button class="link" type="button" id="btn-sair">Usar outra conta</button></p>`, { icone: false });
   app.querySelector("#btn-sair").addEventListener("click", () => sair());
   const form = app.querySelector("#form-cadastro");
+  const erro = app.querySelector("#erro");
+  const mostrarErro = (msg, campo) => { erro.textContent = msg; erro.hidden = false; campo?.focus(); };
+  const previa = app.querySelector("#foto-previa"), btnGoogle = app.querySelector("#foto-google");
+  const desenharFoto = () => { previa.innerHTML = avatarHTML({ foto, nome: form.nome.value }, null, "foto-previa"); if (btnGoogle) btnGoogle.hidden = foto === user.photoURL; };
+  app.querySelector("#foto-arquivo").addEventListener("change", async (ev) => {
+    const arq = ev.target.files?.[0]; if (!arq) return;
+    try { foto = await fotoReduzida(arq); desenharFoto(); erro.hidden = true; }
+    catch { mostrarErro("Não foi possível usar essa imagem. Escolha uma foto JPG ou PNG."); }
+  });
+  btnGoogle?.addEventListener("click", () => { foto = user.photoURL; desenharFoto(); });
+
   form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const nome = form.nome.value.trim();
-    let tid = form.turma.value;
-    const erro = app.querySelector("#erro");
-    if (nome.length < 3) { erro.textContent = "Escreva seu nome completo."; erro.hidden = false; form.nome.focus(); return; }
-    if (turmas.length && !tid) { erro.textContent = "Escolha a sua turma."; erro.hidden = false; form.turma.focus(); return; }
-    if (tid === "?") tid = "";
+    ev.preventDefault(); erro.hidden = true;
+    const v = (n) => form[n].value.trim();
+    const escolhidas = [...form.querySelectorAll("input[name=turmas]:checked")].map((c) => c.value);
+    if (v("nome").length < 3) return mostrarErro("Escreva seu nome completo.", form.nome);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v("nascimento")) || v("nascimento") > maxNasc || v("nascimento") < "1930-01-01") return mostrarErro("Informe a sua data de nascimento.", form.nascimento);
+    if (!v("matricula")) return mostrarErro("Informe o seu número de matrícula.", form.matricula);
+    if (v("curso").length < 2) return mostrarErro("Informe o seu curso.", form.curso);
+    if (v("telefone") && v("telefone").replace(/\D/g, "").length < 10) return mostrarErro("Confira o telefone, com DDD.", form.telefone);
+    if (turmas.length && !escolhidas.length) return mostrarErro("Marque pelo menos uma disciplina.", form.querySelector("input[name=turmas]"));
     const b = form.querySelector("button[type=submit]"); b.disabled = true; b.textContent = "Enviando…";
     try {
-      await criarCadastro(user, { nome, turma: tid });
+      await criarCadastro(user, { nome: v("nome"), turmas: escolhidas, nascimento: v("nascimento"), matricula: v("matricula"), curso: v("curso"), telefone: v("telefone"), foto });
       telaAviso(app, "Cadastro enviado", "Seu cadastro está aguardando aprovação do professor. Assim que ele aprovar, esta página mostra a sua área de estudos.", user);
     } catch (e) {
       console.error(e);
-      erro.textContent = "Não foi possível enviar agora. Tente de novo."; erro.hidden = false;
+      mostrarErro("Não foi possível enviar agora. Tente de novo.");
       b.disabled = false; b.textContent = "Enviar cadastro";
     }
   });
@@ -235,7 +276,7 @@ function moldura(app, pagina, ctx) {
           <div class="topo-acoes">
             <a class="btn-sino" href="aluno-avisos.html" aria-label="Avisos${novos ? " (há avisos novos)" : ""}">${icone("sino")}${novos ? '<span class="sino-ponto"></span>' : ""}</a>
             <span class="divisor" aria-hidden="true"></span>
-            <a class="btn-iniciais" href="aluno-perfil.html" aria-label="Meu perfil" title="${esc(ctx.aluno.nome)}">${esc(iniciais(ctx.aluno.nome))}</a>
+            <a class="btn-iniciais" href="aluno-perfil.html" aria-label="Meu perfil" title="${esc(ctx.aluno.nome)}">${avatarHTML(ctx.aluno, ctx.user, "avatar-topo")}</a>
           </div>
         </header>
         <main class="area-main" id="conteudo"><div class="area-wrap" id="area-main"><p class="vazio">Carregando…</p></div></main>

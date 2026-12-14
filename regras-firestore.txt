@@ -62,18 +62,24 @@ service cloud.firestore {
       allow read: if professor() || (logado() && request.auth.uid == uid);
       // o aluno cria o próprio cadastro, sempre "pendente"
       allow create: if institucional() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['nome', 'email', 'foto', 'turma', 'status', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'foto', 'turmas', 'nascimento', 'matricula', 'curso', 'telefone', 'status', 'criado_em'])
         && request.resource.data.status == 'pendente'
         && request.resource.data.email == request.auth.token.email
         && texto(request.resource.data.nome, 80)
-        && texto(request.resource.data.turma, 60)
-        && textoOpc(request.resource.data, 'foto', 500);
-      // o aluno só pode mudar nome e foto; status e turma, só o professor
+        && request.resource.data.turmas is list && request.resource.data.turmas.size() <= 10
+        && request.resource.data.nascimento is string && request.resource.data.nascimento.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && texto(request.resource.data.matricula, 30) && request.resource.data.matricula.size() > 0
+        && texto(request.resource.data.curso, 80)
+        && textoOpc(request.resource.data, 'telefone', 20)
+        && textoOpc(request.resource.data, 'foto', 200000);
+      // o aluno só muda nome, foto, curso e telefone; status, disciplinas, matrícula e nascimento, só o professor
       allow update: if professor()
         || (logado() && request.auth.uid == uid
-            && soMudou(['nome', 'foto'])
+            && soMudou(['nome', 'foto', 'curso', 'telefone'])
             && texto(request.resource.data.nome, 80)
-            && textoOpc(request.resource.data, 'foto', 500));
+            && textoOpc(request.resource.data, 'foto', 200000)
+            && textoOpc(request.resource.data, 'curso', 80)
+            && textoOpc(request.resource.data, 'telefone', 20));
       allow delete: if professor();
     }
 
@@ -97,7 +103,7 @@ service cloud.firestore {
     match /avisos/{id} {
       allow read: if resource.data.turma == 'todas'
         || professor()
-        || (aprovado() && resource.data.turma == meuCadastro().turma);
+        || (aprovado() && resource.data.turma in meuCadastro().get('turmas', []));
       allow create, update: if professor()
         && request.resource.data.keys().hasOnly(['turma', 'titulo', 'texto', 'data', 'criado_em'])
         && textoOpc(request.resource.data, 'titulo', 120)

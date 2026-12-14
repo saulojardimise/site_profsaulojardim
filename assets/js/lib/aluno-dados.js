@@ -11,16 +11,22 @@ export async function meuCadastro(uid) {
   return s.exists() ? { id: s.id, ...s.data() } : null;
 }
 
-export async function criarCadastro(user, { nome, turma }) {
+export async function criarCadastro(user, { nome, turmas, nascimento, matricula, curso, telefone, foto }) {
   const { db, fs } = await fb();
   const dados = {
     nome: String(nome).trim().slice(0, 80),
     email: user.email,
-    turma: String(turma || "").slice(0, 60),
+    turmas: (turmas || []).map(String).slice(0, 10),
+    nascimento: String(nascimento || "").slice(0, 10),
+    matricula: String(matricula || "").trim().slice(0, 30),
+    curso: String(curso || "").trim().slice(0, 80),
     status: "pendente",
     criado_em: fs.serverTimestamp(),
   };
-  if (user.photoURL) dados.foto = String(user.photoURL).slice(0, 500);
+  const tel = String(telefone || "").trim().slice(0, 20);
+  if (tel) dados.telefone = tel;
+  const f = foto || user.photoURL;
+  if (f) dados.foto = String(f).slice(0, 200000);
   await fs.setDoc(fs.doc(db, "alunos", user.uid), dados);
   return { id: user.uid, ...dados };
 }
@@ -31,28 +37,31 @@ export async function turmasAtivas() {
   return lista(snap).filter((t) => t.ativa !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 }
 
-export async function turma(id) {
-  if (!id) return null;
+/** Turmas (disciplinas) em que o aluno se inscreveu. Aceita o formato antigo (um campo "turma"). */
+export const idsTurmas = (aluno) => (Array.isArray(aluno?.turmas) ? aluno.turmas : aluno?.turma ? [aluno.turma] : []).filter(Boolean);
+
+export async function lerTurmas(ids) {
+  if (!ids.length) return [];
   const { db, fs } = await fb();
-  const s = await fs.getDoc(fs.doc(db, "turmas", id));
-  return s.exists() ? { id: s.id, ...s.data() } : null;
+  const res = await Promise.all(ids.map((id) => fs.getDoc(fs.doc(db, "turmas", id)).catch(() => null)));
+  return res.filter((s) => s && s.exists()).map((s) => ({ id: s.id, ...s.data() }));
 }
 
-// ---------- aulas da turma (publicadas) ----------
-export async function aulasDaTurma(turmaId) {
+// ---------- aulas das disciplinas do aluno (publicadas) ----------
+export async function aulasDasTurmas(ids) {
   const { db, fs } = await fb();
   const snap = await fs.getDocs(fs.query(fs.collection(db, "aulas"), fs.where("status", "==", "publicada")));
   return lista(snap)
-    .filter((a) => !a.turma || a.turma === "todas" || a.turma === turmaId)
+    .filter((a) => !a.turma || a.turma === "todas" || ids.includes(a.turma))
     .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || String(a.data).localeCompare(String(b.data)));
 }
 
-// ---------- avisos (gerais + da turma) ----------
-export async function avisosDaTurma(turmaId, max = 20) {
+// ---------- avisos (gerais + das disciplinas do aluno) ----------
+export async function avisosDasTurmas(ids, max = 20) {
   const { db, fs } = await fb();
   const col = fs.collection(db, "avisos");
   const consultas = [fs.getDocs(fs.query(col, fs.where("turma", "==", "todas")))];
-  if (turmaId) consultas.push(fs.getDocs(fs.query(col, fs.where("turma", "==", turmaId))));
+  for (const id of ids) consultas.push(fs.getDocs(fs.query(col, fs.where("turma", "==", id))));
   const res = await Promise.all(consultas);
   return res.flatMap(lista)
     .sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")))
@@ -106,9 +115,15 @@ export function atividadesDasAulas(aulas, feitas = {}) {
 }
 
 // ---------- perfil ----------
-export async function atualizarNome(uid, nome) {
+/** O aluno pode mudar nome, foto, curso e telefone (matrícula, nascimento e turma, só o professor). */
+export async function atualizarPerfil(uid, { nome, foto, curso, telefone }) {
   const { db, fs } = await fb();
-  await fs.updateDoc(fs.doc(db, "alunos", uid), { nome: String(nome).trim().slice(0, 80) });
+  const d = {};
+  if (nome !== undefined) d.nome = String(nome).trim().slice(0, 80);
+  if (foto !== undefined) d.foto = String(foto).slice(0, 200000);
+  if (curso !== undefined) d.curso = String(curso).trim().slice(0, 80);
+  if (telefone !== undefined) d.telefone = String(telefone).trim().slice(0, 20);
+  await fs.updateDoc(fs.doc(db, "alunos", uid), d);
 }
 
 // ---------- minhas anotações (só o próprio aluno lê e escreve) ----------

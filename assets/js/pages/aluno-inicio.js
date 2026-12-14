@@ -28,7 +28,7 @@ areaAluno("inicio", async (ctx, main) => {
   }));
 });
 
-const disciplinaDe = (aula, ctx) => aula.disciplina || ctx.turma?.disciplina || ctx.turma?.nome || "";
+const disciplinaDe = (aula, ctx) => ctx.disciplinaDe(aula);
 const linkAula = (a) => `aula.html?id=${encodeURIComponent(a.id)}`;
 const dois = (n) => String(n ?? "").padStart(2, "0");
 
@@ -51,7 +51,7 @@ function painelProximaAula(ctx) {
       <p class="subtitulo">Aula ${esc(aula.numero ?? "")} — ${esc(aula.titulo)}</p>
       <div class="quando">
         ${quando ? `<span class="data">${icone("calendario")}${esc(quando)}</span>` : ""}
-        ${ctx.turma?.nome ? `<span class="chip-turma">${esc(ctx.turma.nome)}</span>` : ""}
+        ${ctx.turmaDe(aula.turma)?.nome ? `<span class="chip-turma">${esc(ctx.turmaDe(aula.turma).nome)}</span>` : ""}
       </div>
       <a class="btn btn-principal" href="${linkAula(aula)}" data-vista="${esc(aula.id)}">Acessar aula ${icone("seta")}</a>
     </div>

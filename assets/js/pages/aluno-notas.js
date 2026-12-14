@@ -6,7 +6,7 @@ import { esc, dataCurta, formatarNota } from "../lib/ui.js";
 areaAluno("notas", async (ctx, main) => {
   const notas = await minhasNotas(ctx.user.uid);
   main.innerHTML = `
-    <div class="saudacao"><div><h1>Notas e feedbacks</h1><p>${esc(ctx.turma?.nome || "Sua turma")}</p></div></div>
+    <div class="saudacao"><div><h1>Notas e feedbacks</h1><p>${esc(ctx.nomesDisciplinas() || "Suas disciplinas")}</p></div></div>
     <section class="cartao" aria-labelledby="t-n">
       <h2 id="t-n" class="sr-only">Notas por atividade</h2>
       ${notas.length ? `<ul class="lista-notas">${notas.map((n) => `

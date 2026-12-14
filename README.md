@@ -27,6 +27,11 @@ No GitHub, abra o repositório → **Settings** → **Pages** → em *Branch*, e
 Firebase → **Firestore Database** → aba **Regras** → apague o que estiver lá → cole todo o conteúdo de [`regras-firestore.txt`](regras-firestore.txt) → **Publicar**.
 (É o mesmo conteúdo de `firestore.rules`.) Os e-mails do professor (`profsaulojardim@gmail.com`, `saulojardim@id.uff.br` e `sauloaraujo@isecensa.edu.br`) estão nas regras (função `professor()`) e em `assets/js/config.js` (`PROFESSOR_EMAILS`): se um dia mudar, troque nos dois.
 
+## Cadastro do aluno (primeiro acesso)
+
+O aluno entra com o Google institucional e preenche: nome completo, foto (a do Google ou outra que ele enviar, guardada pequena no banco), data de nascimento, matrícula, curso, telefone/WhatsApp (opcional) e **as disciplinas que cursa** (pode marcar várias). Depois o professor aprova.
+O aluno pode mudar depois nome, foto, curso e telefone. Matrícula, data de nascimento e disciplinas, só o professor.
+
 ## Arquivos
 
 | Arquivo | O que faz |
@@ -60,7 +65,7 @@ Para acrescentar outro domínio, mude em **dois lugares** e publique as regras d
 
 Dá para testar a área do aluno direto no console do Firebase (**Firestore Database → Dados**):
 
-1. **Criar uma turma:** **Iniciar coleção** → `turmas` → ID automático → campos `nome` (texto, ex.: `Introdução à Economia · Noite`), `semestre` (texto), `disciplina` (texto) e `ativa` (booleano, `true`).
+1. **Criar uma disciplina (turma):** **Iniciar coleção** → `turmas` → ID automático → campos `disciplina` (texto, ex.: `Introdução à Economia`), `nome` (texto, ex.: `Turma A`), `semestre` (texto, ex.: `2027.1`) e `ativa` (booleano, `true`). Todas as que estiverem ativas aparecem no cadastro do aluno.
 2. **Aprovar um aluno:** depois que ele se cadastrar no site, abra `alunos` → o documento dele → mude `status` de `pendente` para `aprovado`.
 
 **Atividades (versão 1):** um material de aula que tenha o campo `prazo` (data `AAAA-MM-DD`) vira atividade para o aluno, com "Faltam N dias" e o botão "Marcar como entregue".

@@ -13,7 +13,7 @@ areaAluno("aulas", async (ctx, main) => {
 
   main.innerHTML = `
     <div class="saudacao">
-      <div><h1>Minhas aulas</h1><p>${esc(ctx.turma?.nome || "Sua turma")}</p></div>
+      <div><h1>Minhas aulas</h1><p>${esc(ctx.nomesDisciplinas() || "Suas disciplinas")}</p></div>
     </div>
     ${aulas.length ? `<section class="cartao" aria-label="Meu progresso">
       <div class="barra-topo"><span>Meu progresso</span><span id="contagem">${vistas()} de ${aulas.length} aulas vistas</span></div>

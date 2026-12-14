@@ -332,3 +332,32 @@ article.card-aula:hover { transform: none; }
 @media (max-width: 380px) {
   .marca-cel .marca-nome { font-size: 15px; }
 }
+
+/* ---------- cadastro e perfil: foto, campos lado a lado, disciplinas ---------- */
+.foto-campo { display: flex; align-items: center; gap: 16px; }
+.foto-previa { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; box-shadow: 0 0 0 2px var(--cartao), 0 0 0 4px var(--cobalto); }
+.avatar-letras { display: grid; place-items: center; background: var(--cobalto); color: #fff; font-weight: 800; }
+span.foto-previa.avatar-letras { font-size: 24px; }
+.foto-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.foto-botoes label.btn { cursor: pointer; }
+.foto-botoes label.btn:focus-within { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+.campos-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.opcional { font-style: normal; font-weight: 500; color: var(--texto-3); }
+fieldset.campo { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.campo legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 15px; }
+.checks { display: flex; flex-direction: column; gap: 8px; }
+.check {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; min-height: 52px; cursor: pointer;
+  border: 1px solid #C9D8EE; border-radius: 12px; background: var(--cartao); font-weight: 500;
+}
+.check:hover { border-color: var(--cobalto); }
+.check:has(input:checked) { border-color: var(--cobalto); background: var(--gelo); }
+.check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cobalto); flex: 0 0 auto; }
+.check strong { display: block; font-weight: 700; color: var(--tinta); }
+.check small { display: block; font-size: 13px; color: var(--texto-3); }
+.lista-disc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-weight: 500; color: var(--texto-2); }
+.lista-disc strong { color: var(--tinta); }
+.btn-iniciais { overflow: hidden; }
+.avatar-topo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: grid; place-items: center; }
+span.avatar-topo { background: transparent; }
+@media (max-width: 480px) { .campos-2 { grid-template-columns: minmax(0, 1fr); } }
