@@ -11,8 +11,13 @@
 
 export const NOME_SITE = "Prof. Saulo Jardim";
 
-// E-mail Google do professor. Quem entrar com este e-mail vai para o painel do professor.
-export const PROFESSOR_EMAIL = "profsaulojardim@gmail.com";
+// E-mails Google do professor. Quem entrar com qualquer um deles vai para o painel do professor.
+// Para mudar, troque aqui E nas regras (firestore.rules, função professor()).
+export const PROFESSOR_EMAILS = [
+  "profsaulojardim@gmail.com",
+  "saulojardim@id.uff.br",
+  "sauloaraujo@isecensa.edu.br",
+];
 
 // Domínios de e-mail institucional aceitos no cadastro de alunos (contas Google institucionais).
 // Para aceitar outro, acrescente aqui E nas regras (firestore.rules, função institucional()).

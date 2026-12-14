@@ -1,9 +1,9 @@
 rules_version = '2';
 // ============================================================
 // REGRAS DO SITE DO PROF. SAULO JARDIM — quem pode ler e escrever o quê.
-// • Professor = quem entrou com o Google usando o e-mail abaixo (e-mail verificado).
-//   Ele lê e escreve tudo. Para trocar de professor, mude o e-mail em professor()
-//   e também em assets/js/config.js.
+// • Professor = quem entrou com o Google usando um dos e-mails em professor() (e-mail verificado):
+//   profsaulojardim@gmail.com, saulojardim@id.uff.br, sauloaraujo@isecensa.edu.br.
+//   Ele lê e escreve tudo. Para mudar, troque em professor() e em assets/js/config.js (PROFESSOR_EMAILS).
 // • Público (sem login): vê aulas publicadas e avisos para "todas".
 // • Aluno: entra com a conta Google INSTITUCIONAL (@id.uff.br, @isecensa.edu.br ou @pq.uenf.br)
 //   e cria o próprio cadastro como "pendente". Outros e-mails não conseguem se cadastrar.
@@ -18,8 +18,8 @@ service cloud.firestore {
     function logado() { return request.auth != null; }
     function professor() {
       return logado()
-        && request.auth.token.email == 'profsaulojardim@gmail.com'
-        && request.auth.token.email_verified == true;
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['profsaulojardim@gmail.com', 'saulojardim@id.uff.br', 'sauloaraujo@isecensa.edu.br'];
     }
     // e-mail institucional aceito para alunos (mantenha igual a DOMINIOS_ALUNO em config.js)
     function institucional() {

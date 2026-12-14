@@ -21,11 +21,11 @@ No GitHub, abra o repositório → **Settings** → **Pages** → em *Branch*, e
 ### 3. Ligar o site ao Firebase
 1. ⚙️ **Configurações do projeto** → **Geral** → ícone **</>** (Web) → dê um nome → **Registrar app**.
 2. Copie os valores de `firebaseConfig`.
-3. No GitHub, abra `assets/js/config.js` → lápis → cole os valores em `FIREBASE_CONFIG` e o seu e-mail em `PROFESSOR_EMAIL` → **Commit changes**.
+3. No GitHub, abra `assets/js/config.js` → lápis → cole os valores em `FIREBASE_CONFIG` e os seus e-mails em `PROFESSOR_EMAILS` → **Commit changes**.
 
 ### 4. Publicar as regras de segurança
 Firebase → **Firestore Database** → aba **Regras** → apague o que estiver lá → cole todo o conteúdo de [`regras-firestore.txt`](regras-firestore.txt) → **Publicar**.
-(É o mesmo conteúdo de `firestore.rules`.) O e-mail do professor está escrito nas regras e em `assets/js/config.js`: se um dia mudar, troque nos dois.
+(É o mesmo conteúdo de `firestore.rules`.) Os e-mails do professor (`profsaulojardim@gmail.com`, `saulojardim@id.uff.br` e `sauloaraujo@isecensa.edu.br`) estão nas regras (função `professor()`) e em `assets/js/config.js` (`PROFESSOR_EMAILS`): se um dia mudar, troque nos dois.
 
 ## Arquivos
 
