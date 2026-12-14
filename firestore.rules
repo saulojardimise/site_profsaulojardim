@@ -1,86 +1,116 @@
 rules_version = '2';
 // ============================================================
 // REGRAS DO SITE DO PROF. SAULO JARDIM — quem pode ler e escrever o quê.
-// • Professor = quem entrou com o Google usando um dos e-mails em professor() (e-mail verificado):
-//   profsaulojardim@gmail.com, saulojardim@id.uff.br, sauloaraujo@isecensa.edu.br.
-//   Ele lê e escreve tudo. Para mudar, troque em professor() e em assets/js/config.js (PROFESSOR_EMAILS).
-// • Público (sem login): vê aulas publicadas e avisos para "todas".
-// • Aluno: entra com a conta Google INSTITUCIONAL (@id.uff.br, @isecensa.edu.br ou @pq.uenf.br)
-//   e cria o próprio cadastro como "pendente". Outros e-mails não conseguem se cadastrar.
-//   Depois que o professor aprova, vê avisos da turma, as próprias notas e o próprio progresso.
 // Como publicar: Firebase console → Firestore Database → Regras →
 //   apague tudo, cole este arquivo inteiro → Publicar.
+//
+// • Professor = quem entra com Google usando um destes e-mails (verificados):
+//   profsaulojardim@gmail.com, saulojardim@id.uff.br, sauloaraujo@isecensa.edu.br.
+//   Ele lê e escreve tudo. Para mudar, troque em professor() e em assets/js/config.js.
+// • Aluno = conta Google INSTITUCIONAL (@id.uff.br, @isecensa.edu.br, @pq.uenf.br).
+//   A aprovação é POR TURMA: o cadastro guarda as listas "aprovadas", "pendentes" e "recusadas".
+//   - E-mail pré-cadastrado pelo professor: no primeiro acesso o aluno entra direto nas turmas
+//     do pré-cadastro (e só nelas).
+//   - Sem pré-cadastro: o aluno pede acesso (fica "pendente") e o professor aprova ou recusa.
+//   - Outros e-mails não conseguem se cadastrar.
+// • Público (sem login): vê aulas publicadas e avisos para "todas".
 // ============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------- quem é quem ----------
     function logado() { return request.auth != null; }
+    function emailVerificado() { return logado() && request.auth.token.email_verified == true; }
     function professor() {
-      return logado()
-        && request.auth.token.email_verified == true
+      return emailVerificado()
         && request.auth.token.email.lower() in ['profsaulojardim@gmail.com', 'saulojardim@id.uff.br', 'sauloaraujo@isecensa.edu.br'];
     }
     // e-mail institucional aceito para alunos (mantenha igual a DOMINIOS_ALUNO em config.js)
     function institucional() {
-      return logado()
-        && request.auth.token.email_verified == true
+      return emailVerificado()
         && request.auth.token.email.lower().matches('.*@(id[.]uff[.]br|isecensa[.]edu[.]br|pq[.]uenf[.]br)');
     }
-    function meuCadastro() { return get(/databases/$(database)/documents/alunos/$(request.auth.uid)).data; }
-    function aprovado() {
-      return logado()
-        && exists(/databases/$(database)/documents/alunos/$(request.auth.uid))
-        && institucional()
-        && meuCadastro().status == 'aprovado';
+    function caminhoAluno() { return /databases/$(database)/documents/alunos/$(request.auth.uid); }
+    function meuCadastro() { return get(caminhoAluno()).data; }
+    function liberado() {
+      return institucional() && exists(caminhoAluno()) && meuCadastro().get('bloqueado', false) != true;
+    }
+    // aluno aprovado em pelo menos uma turma
+    function aprovado() { return liberado() && meuCadastro().get('aprovadas', []).size() > 0; }
+    // aluno aprovado nesta turma
+    function aprovadoEm(turma) { return liberado() && turma in meuCadastro().get('aprovadas', []); }
+    // turmas do pré-cadastro deste e-mail (lista vazia se não houver)
+    function turmasPrecad() {
+      let c = /databases/$(database)/documents/precadastros/$(request.auth.token.email.lower());
+      return exists(c) ? get(c).data.turmas : [];
     }
 
     // ---------- conferência de dados ----------
     function texto(v, max) { return v is string && v.size() <= max; }
     function textoOpc(d, campo, max) { return !(campo in d) || texto(d[campo], max); }
+    function listaOpc(d, campo, max) { return !(campo in d) || (d[campo] is list && d[campo].size() <= max); }
     function soMudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
+    function dadosPessoais(d) {
+      return texto(d.nome, 80) && d.nome.size() >= 3
+        && texto(d.curso, 80)
+        && texto(d.telefone, 20) && d.telefone.size() >= 10
+        && textoOpc(d, 'foto', 200000);
+    }
 
-    // ---------- configuração do site (só o professor muda) ----------
+    // ---------- configuração do site ----------
     match /config/{doc} {
       allow read: if true;
       allow write: if professor();
     }
 
-    // ---------- turmas ----------
+    // ---------- turmas (cada turma = uma disciplina numa instituição e semestre) ----------
     match /turmas/{id} {
       allow read: if professor() || institucional();
-      allow write: if professor()
-        && request.resource.data.keys().hasOnly(['nome', 'semestre', 'disciplina', 'ativa', 'criado_em'])
+      allow create, update: if professor()
+        && request.resource.data.keys().hasOnly(['instituicao', 'disciplina', 'nome', 'semestre', 'ativa', 'criado_em'])
+        && texto(request.resource.data.disciplina, 120)
         && texto(request.resource.data.nome, 80)
-        && textoOpc(request.resource.data, 'semestre', 20)
-        && textoOpc(request.resource.data, 'disciplina', 120);
+        && textoOpc(request.resource.data, 'instituicao', 80)
+        && textoOpc(request.resource.data, 'semestre', 20);
       allow delete: if professor();
     }
 
     // ---------- alunos (cadastro) ----------
     match /alunos/{uid} {
       allow read: if professor() || (logado() && request.auth.uid == uid);
-      // o aluno cria o próprio cadastro, sempre "pendente"
+      // primeiro acesso: o aluno cria o próprio cadastro
       allow create: if institucional() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['nome', 'email', 'foto', 'turmas', 'nascimento', 'matricula', 'curso', 'telefone', 'status', 'criado_em'])
-        && request.resource.data.status == 'pendente'
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'foto', 'nascimento', 'matricula', 'curso', 'telefone',
+                                                 'aprovadas', 'pendentes', 'recusadas', 'criado_em'])
         && request.resource.data.email == request.auth.token.email
-        && texto(request.resource.data.nome, 80)
-        && request.resource.data.turmas is list && request.resource.data.turmas.size() <= 10
+        && dadosPessoais(request.resource.data)
         && request.resource.data.nascimento is string && request.resource.data.nascimento.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && texto(request.resource.data.matricula, 30) && request.resource.data.matricula.size() > 0
-        && texto(request.resource.data.curso, 80)
-        && texto(request.resource.data.telefone, 20) && request.resource.data.telefone.size() >= 10
-        && textoOpc(request.resource.data, 'foto', 200000);
-      // o aluno só muda nome, foto, curso e telefone; status, disciplinas, matrícula e nascimento, só o professor
+        && request.resource.data.pendentes is list && request.resource.data.pendentes.size() <= 10
+        && request.resource.data.recusadas == []
+        && request.resource.data.aprovadas is list
+        && (request.resource.data.aprovadas.size() == 0 || request.resource.data.aprovadas.hasOnly(turmasPrecad()));
+      // o aluno muda nome, foto, curso e telefone; pede acesso a turmas (pendentes);
+      // e só ganha "aprovadas" que estejam no pré-cadastro do e-mail dele.
+      // Matrícula, nascimento, recusas e bloqueio: só o professor.
       allow update: if professor()
         || (logado() && request.auth.uid == uid
-            && soMudou(['nome', 'foto', 'curso', 'telefone'])
-            && texto(request.resource.data.nome, 80)
-            && textoOpc(request.resource.data, 'foto', 200000)
-            && textoOpc(request.resource.data, 'curso', 80)
-            && texto(request.resource.data.telefone, 20) && request.resource.data.telefone.size() >= 10);
+            && soMudou(['nome', 'foto', 'curso', 'telefone', 'aprovadas', 'pendentes'])
+            && dadosPessoais(request.resource.data)
+            && request.resource.data.pendentes is list && request.resource.data.pendentes.size() <= 10
+            && request.resource.data.aprovadas is list
+            && request.resource.data.aprovadas.hasAll(resource.data.get('aprovadas', []))
+            && request.resource.data.aprovadas.hasOnly(resource.data.get('aprovadas', []).concat(turmasPrecad())));
       allow delete: if professor();
+    }
+
+    // ---------- pré-cadastros (id do documento = e-mail em minúsculas) ----------
+    match /precadastros/{email} {
+      allow read: if professor() || (logado() && request.auth.token.email.lower() == email);
+      allow create, delete: if professor();
+      allow update: if professor()
+        || (logado() && request.auth.token.email.lower() == email
+            && soMudou(['status', 'ativado_em']) && request.resource.data.status == 'ativado');
     }
 
     // ---------- aulas ----------
@@ -94,18 +124,15 @@ service cloud.firestore {
         && textoOpc(request.resource.data, 'descricao', 5000)
         && textoOpc(request.resource.data, 'disciplina', 120)
         && textoOpc(request.resource.data, 'capa', 300000)
-        && (!('materiais' in request.resource.data)
-            || (request.resource.data.materiais is list && request.resource.data.materiais.size() <= 30));
+        && listaOpc(request.resource.data, 'materiais', 30);
       allow delete: if professor();
     }
 
     // ---------- avisos ----------
     match /avisos/{id} {
-      allow read: if resource.data.turma == 'todas'
-        || professor()
-        || (aprovado() && resource.data.turma in meuCadastro().get('turmas', []));
+      allow read: if resource.data.turma == 'todas' || professor() || aprovadoEm(resource.data.turma);
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['turma', 'titulo', 'texto', 'data', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['turma', 'titulo', 'texto', 'data', 'grupo', 'criado_em'])
         && textoOpc(request.resource.data, 'titulo', 120)
         && texto(request.resource.data.texto, 2000)
         && texto(request.resource.data.turma, 60);
@@ -116,10 +143,10 @@ service cloud.firestore {
     match /notas/{id} {
       allow read: if professor() || (aprovado() && resource.data.aluno == request.auth.uid);
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['aluno', 'turma', 'atividade', 'valor', 'feedback', 'data', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['aluno', 'turma', 'atividade', 'atividadeId', 'valor', 'feedback', 'data', 'criado_em'])
         && texto(request.resource.data.atividade, 160)
-        && textoOpc(request.resource.data, 'feedback', 4000)
-        && request.resource.data.valor is number;
+        && request.resource.data.valor is number
+        && textoOpc(request.resource.data, 'feedback', 4000);
       allow delete: if professor();
     }
 
@@ -128,14 +155,13 @@ service cloud.firestore {
       allow read: if professor() || (logado() && request.auth.uid == uid);
       allow create, update: if aprovado() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['aulasVistas', 'feitas', 'atualizado_em'])
-        && request.resource.data.aulasVistas is map
-        && request.resource.data.aulasVistas.size() <= 500
+        && request.resource.data.aulasVistas is map && request.resource.data.aulasVistas.size() <= 500
         && (!('feitas' in request.resource.data)
             || (request.resource.data.feitas is map && request.resource.data.feitas.size() <= 500));
       allow delete: if professor();
     }
 
-    // ---------- minhas anotações (particulares: só o próprio aluno lê e escreve) ----------
+    // ---------- minhas anotações (particulares: só o próprio aluno) ----------
     match /anotacoes/{uid}/itens/{id} {
       allow read, delete: if logado() && request.auth.uid == uid;
       allow create, update: if aprovado() && request.auth.uid == uid
@@ -143,6 +169,24 @@ service cloud.firestore {
         && textoOpc(request.resource.data, 'titulo', 120)
         && texto(request.resource.data.texto, 20000)
         && textoOpc(request.resource.data, 'aula', 60);
+    }
+
+    // ---------- banco de questões (só o professor) ----------
+    match /questoes/{id} {
+      allow read, write: if professor();
+    }
+
+    // ---------- listas e atividades ----------
+    // A lista publicada traz as questões SEM a resposta certa; o gabarito fica à parte.
+    match /listas/{id} {
+      allow read: if professor() || (resource.data.status == 'publicada' && aprovadoEm(resource.data.turma));
+      allow write: if professor();
+    }
+    // O gabarito só abre para o aluno depois da data de liberação.
+    match /gabaritos/{id} {
+      allow read: if professor()
+        || (aprovadoEm(resource.data.turma) && resource.data.libera_em != null && request.time >= resource.data.libera_em);
+      allow write: if professor();
     }
   }
 }

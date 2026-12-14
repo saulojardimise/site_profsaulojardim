@@ -1,7 +1,7 @@
 // aluno-perfil.html: dados do aluno. Ele muda foto, nome, curso e telefone;
 // matrícula, data de nascimento e disciplinas, só o professor.
 import { areaAluno } from "../lib/aluno-shell.js";
-import { atualizarPerfil } from "../lib/aluno-dados.js";
+import { atualizarPerfil, turmasAtivas, solicitarTurma } from "../lib/aluno-dados.js";
 import { sair } from "../lib/auth.js";
 import { esc, avatarHTML, fotoReduzida, dataLonga } from "../lib/ui.js";
 
@@ -28,10 +28,8 @@ areaAluno("perfil", async (ctx, main) => {
         </div>
         <label class="campo"><span>Curso</span><input name="curso" maxlength="80" value="${esc(aluno.curso || "")}"></label>
         <label class="campo"><span>Telefone / WhatsApp</span><input name="telefone" type="tel" required maxlength="20" autocomplete="tel" value="${esc(aluno.telefone || "")}" placeholder="(22) 99999-9999"></label>
-        <div class="campo"><span>Disciplinas</span>
-          ${ctx.turmas.length ? `<ul class="lista-disc">${ctx.turmas.map((t) => `<li><strong>${esc(t.disciplina || t.nome)}</strong>${t.disciplina ? ` · ${esc(t.nome)}` : ""}${t.semestre ? ` · ${esc(t.semestre)}` : ""}</li>`).join("")}</ul>` : '<p class="legenda">O professor ainda vai incluir você numa disciplina.</p>'}
-        </div>
-        <p class="ajuda">Para corrigir matrícula, data de nascimento ou disciplinas, fale com o professor.</p>
+        <div class="campo"><span>Disciplinas</span><div id="disciplinas"><p class="legenda">Carregando…</p></div></div>
+        <p class="ajuda">Para corrigir matrícula ou data de nascimento, fale com o professor.</p>
         <p class="erro" id="erro" role="alert" hidden></p>
         <p class="ok-msg" id="ok" role="status" hidden>Dados salvos.</p>
         <div class="acoes" style="margin-top:4px">
@@ -42,7 +40,30 @@ areaAluno("perfil", async (ctx, main) => {
     </section>`;
 
   main.querySelector("#btn-sair").addEventListener("click", () => sair());
+
+  // disciplinas: aprovadas, aguardando, não aprovadas; e pedir acesso a outra
+  const todas = await turmasAtivas().catch(() => []);
+  const nomeT = (id) => { const t = todas.find((x) => x.id === id) || ctx.turmas.find((x) => x.id === id); return t ? `${t.disciplina || t.nome}${t.disciplina ? ` · ${t.nome}` : ""}${t.semestre ? ` · ${t.semestre}` : ""}` : "Disciplina"; };
+  const desenharDisc = () => {
+    const ap = aluno.aprovadas || [], pe = aluno.pendentes || [], re = aluno.recusadas || [];
+    const livres = todas.filter((t) => ![...ap, ...pe, ...re].includes(t.id));
+    const el = main.querySelector("#disciplinas");
+    el.innerHTML = `<ul class="lista-status">
+        ${ap.map((id) => `<li><span>${esc(nomeT(id))}</span><span class="selo selo-ok">Aprovada</span></li>`).join("")}
+        ${pe.map((id) => `<li><span>${esc(nomeT(id))}</span><span class="selo selo-aviso">Aguardando</span></li>`).join("")}
+        ${re.map((id) => `<li><span>${esc(nomeT(id))}</span><span class="selo selo-atraso">Não aprovada</span></li>`).join("")}
+      </ul>
+      ${livres.length ? `<div class="pedir-linha">
+        <select id="sel-pedir" aria-label="Outra disciplina"><option value="">Pedir acesso a outra disciplina</option>${livres.map((t) => `<option value="${esc(t.id)}">${esc(nomeT(t.id))}</option>`).join("")}</select>
+        <button class="btn btn-gelo btn-pequeno" type="button" id="btn-pedir">Pedir acesso</button></div>` : ""}`;
+    el.querySelector("#btn-pedir")?.addEventListener("click", async () => {
+      const t = el.querySelector("#sel-pedir").value; if (!t) return;
+      try { await solicitarTurma(user.uid, aluno, t); desenharDisc(); }
+      catch (e) { console.error(e); erro.textContent = "Não foi possível pedir acesso agora."; erro.hidden = false; }
+    });
+  };
   const f = main.querySelector("#form-perfil"), erro = main.querySelector("#erro"), ok = main.querySelector("#ok");
+  desenharDisc();
   const previa = main.querySelector("#foto-previa"), btnG = main.querySelector("#foto-google");
   const desenharFoto = () => { previa.innerHTML = avatarHTML({ ...aluno, foto }, null, "foto-previa"); if (btnG) btnG.hidden = foto === user.photoURL; };
   main.querySelector("#foto-arquivo").addEventListener("change", async (ev) => {

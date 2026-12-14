@@ -5,7 +5,7 @@ HTML, CSS e JavaScript puros, hospedado no GitHub Pages, com Firebase (plano gra
 
 Endereço depois de publicado: **https://saulojardimise.github.io/site_profsaulojardim/**
 
-> Em construção. Pronto: página inicial, aulas, página da aula e área do aluno. Próximo: painel do professor.
+> Pronto: site público, área do aluno e área do professor.
 
 ## Como colocar no ar
 
@@ -32,6 +32,20 @@ Firebase → **Firestore Database** → aba **Regras** → apague o que estiver 
 O aluno entra com o Google institucional e preenche: nome completo, foto (a do Google ou outra que ele enviar, guardada pequena no banco), data de nascimento, matrícula, curso, telefone/WhatsApp e **as disciplinas que cursa** (pode marcar várias). Depois o professor aprova.
 O aluno pode mudar depois nome, foto, curso e telefone. Matrícula, data de nascimento e disciplinas, só o professor.
 
+## Área do professor (prof.html)
+
+Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, **Aulas e materiais**, **Banco de questões**, **Listas e atividades**, **Entregas e correções**, **Notas**, **Avisos**; no rodapé, **Configurações**, **Meu perfil** e **Sair**.
+
+**Acesso dos alunos (aprovação por turma):**
+- **E-mail pré-cadastrado** (Turmas e alunos → Pré-cadastros): ao entrar com Google usando exatamente aquele e-mail, o aluno é liberado na hora nas turmas indicadas. O pré-cadastro passa de "Aguardando primeiro acesso" para "Ativado". Se o aluno já tinha pedido acesso, o pré-cadastro resolve o pedido.
+- **E-mail institucional sem pré-cadastro**: o aluno pede acesso à turma e aguarda (Turmas e alunos → Solicitações; dá para aprovar ou recusar em lote).
+- **E-mail fora dos domínios**: bloqueado.
+- Aprovado numa turma não ganha acesso às outras.
+
+**Pré-cadastro por planilha:** salve a planilha como CSV com as colunas `email`, `nome` e (opcional) `turma`. Sem a coluna turma, vale a turma marcada na tela.
+
+**Listas:** as questões vêm do banco; o aluno vê a lista sem as respostas, e o gabarito (com a resolução) abre sozinho na data de liberação. O envio de respostas pelo site fica para a próxima etapa: por enquanto o aluno marca "entregue" e o professor lança nota e feedback em Entregas e correções.
+
 ## Arquivos
 
 | Arquivo | O que faz |
@@ -46,10 +60,13 @@ O aluno pode mudar depois nome, foto, curso e telefone. Matrícula, data de nasc
 | `assets/js/lib/ui.js` | datas, ícones e cartões |
 | `aulas.html` · `aula.html` | todas as aulas; uma aula com materiais e o Board incorporado |
 | `aluno.html` · `aluno-aulas.html` · `aluno-atividades.html` · `aluno-anotacoes.html` · `aluno-notas.html` · `aluno-avisos.html` · `aluno-perfil.html` | área do aluno: início, minhas aulas, atividades, minhas anotações, notas e feedbacks, avisos, meu perfil |
-| `prof.html` | painel do professor (em construção) |
+| `prof.html` · `prof-*.html` | área do professor (início, turmas e alunos, aulas, questões, listas, correções, notas, avisos, configurações, perfil) |
+| `aluno-lista.html` | lista de exercícios para o aluno (gabarito após a liberação) |
 | `assets/css/area.css` | área do aluno: barra lateral no computador; no celular, abas embaixo (Início, Aulas, Atividades, Notas, Mais) |
 | `assets/js/lib/auth.js` | login com Google |
 | `assets/js/lib/aluno-shell.js` | confere login e cadastro e desenha a moldura da área do aluno |
+| `assets/js/lib/prof-shell.js` · `prof-dados.js` | moldura e dados da área do professor |
+| `assets/js/lib/entrada.js` | tela de entrada dividida (login e cadastro) |
 | `assets/js/lib/aluno-dados.js` | turmas, aulas da turma, avisos, notas e progresso do aluno |
 | `manifest.webmanifest` · `sw.js` | instalar no celular (PWA) |
 | `firestore.rules` · `regras-firestore.txt` | quem pode ler e escrever o quê no banco |
@@ -61,11 +78,3 @@ Para acrescentar outro domínio, mude em **dois lugares** e publique as regras d
 1. `assets/js/config.js` → `DOMINIOS_ALUNO`;
 2. `firestore.rules` (e `regras-firestore.txt`) → função `institucional()`, acrescentando `|novo[.]dominio[.]br` dentro dos parênteses.
 
-## Enquanto o painel do professor não fica pronto
-
-Dá para testar a área do aluno direto no console do Firebase (**Firestore Database → Dados**):
-
-1. **Criar uma disciplina (turma):** **Iniciar coleção** → `turmas` → ID automático → campos `disciplina` (texto, ex.: `Introdução à Economia`), `nome` (texto, ex.: `Turma A`), `semestre` (texto, ex.: `2027.1`) e `ativa` (booleano, `true`). Todas as que estiverem ativas aparecem no cadastro do aluno.
-2. **Aprovar um aluno:** depois que ele se cadastrar no site, abra `alunos` → o documento dele → mude `status` de `pendente` para `aprovado`.
-
-**Atividades (versão 1):** um material de aula que tenha o campo `prazo` (data `AAAA-MM-DD`) vira atividade para o aluno, com "Faltam N dias" e o botão "Marcar como entregue".

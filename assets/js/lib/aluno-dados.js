@@ -11,23 +11,53 @@ export async function meuCadastro(uid) {
   return s.exists() ? { id: s.id, ...s.data() } : null;
 }
 
-export async function criarCadastro(user, { nome, turmas, nascimento, matricula, curso, telefone, foto }) {
+/** Primeiro acesso. "aprovadas" só pode ter turmas do pré-cadastro do e-mail (as regras conferem). */
+export async function criarCadastro(user, { nome, aprovadas = [], pendentes = [], nascimento, matricula, curso, telefone, foto }) {
   const { db, fs } = await fb();
   const dados = {
     nome: String(nome).trim().slice(0, 80),
     email: user.email,
-    turmas: (turmas || []).map(String).slice(0, 10),
     nascimento: String(nascimento || "").slice(0, 10),
     matricula: String(matricula || "").trim().slice(0, 30),
     curso: String(curso || "").trim().slice(0, 80),
-    status: "pendente",
+    telefone: String(telefone || "").trim().slice(0, 20),
+    aprovadas: aprovadas.map(String).slice(0, 10),
+    pendentes: pendentes.map(String).filter((t) => !aprovadas.includes(t)).slice(0, 10),
+    recusadas: [],
     criado_em: fs.serverTimestamp(),
   };
-  dados.telefone = String(telefone || "").trim().slice(0, 20);
   const f = foto || user.photoURL;
   if (f) dados.foto = String(f).slice(0, 200000);
   await fs.setDoc(fs.doc(db, "alunos", user.uid), dados);
   return { id: user.uid, ...dados };
+}
+
+// ---------- pré-cadastro ----------
+export async function meuPrecadastro(email) {
+  const { db, fs } = await fb();
+  try {
+    const s = await fs.getDoc(fs.doc(db, "precadastros", String(email).toLowerCase()));
+    return s.exists() ? { id: s.id, ...s.data() } : null;
+  } catch (e) { console.error(e); return null; }
+}
+export async function marcarPrecadastroAtivado(email) {
+  const { db, fs } = await fb();
+  await fs.updateDoc(fs.doc(db, "precadastros", String(email).toLowerCase()), { status: "ativado", ativado_em: fs.serverTimestamp() });
+}
+/** Aluno que já tinha cadastro e depois foi pré-cadastrado: entra nas turmas do pré-cadastro. */
+export async function aplicarPrecadastro(uid, aluno, turmas) {
+  const { db, fs } = await fb();
+  const aprovadas = [...new Set([...(aluno.aprovadas || []), ...turmas])];
+  const pendentes = (aluno.pendentes || []).filter((t) => !aprovadas.includes(t));
+  await fs.updateDoc(fs.doc(db, "alunos", uid), { aprovadas, pendentes });
+  Object.assign(aluno, { aprovadas, pendentes });
+}
+/** Pedir acesso a mais uma turma. */
+export async function solicitarTurma(uid, aluno, turmaId) {
+  const { db, fs } = await fb();
+  const pendentes = [...new Set([...(aluno.pendentes || []), turmaId])].slice(0, 10);
+  await fs.updateDoc(fs.doc(db, "alunos", uid), { pendentes });
+  aluno.pendentes = pendentes;
 }
 
 export async function turmasAtivas() {
@@ -36,8 +66,8 @@ export async function turmasAtivas() {
   return lista(snap).filter((t) => t.ativa !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 }
 
-/** Turmas (disciplinas) em que o aluno se inscreveu. Aceita o formato antigo (um campo "turma"). */
-export const idsTurmas = (aluno) => (Array.isArray(aluno?.turmas) ? aluno.turmas : aluno?.turma ? [aluno.turma] : []).filter(Boolean);
+/** Turmas em que o aluno está APROVADO (a aprovação é por turma). */
+export const idsTurmas = (aluno) => (Array.isArray(aluno?.aprovadas) ? aluno.aprovadas : []).filter(Boolean);
 
 export async function lerTurmas(ids) {
   if (!ids.length) return [];
@@ -65,6 +95,26 @@ export async function avisosDasTurmas(ids, max = 20) {
   return res.flatMap(lista)
     .sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")))
     .slice(0, max);
+}
+
+// ---------- listas publicadas das turmas do aluno ----------
+export async function listasDasTurmas(ids) {
+  if (!ids.length) return [];
+  const { db, fs } = await fb();
+  const col = fs.collection(db, "listas");
+  const res = await Promise.all(ids.map((id) => fs.getDocs(fs.query(col, fs.where("turma", "==", id), fs.where("status", "==", "publicada"))).catch((e) => { console.error(e); return { docs: [] }; })));
+  return res.flatMap(lista);
+}
+export async function lerLista(id) {
+  const { db, fs } = await fb();
+  const s = await fs.getDoc(fs.doc(db, "listas", id));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+/** Gabarito: só chega depois da data de liberação (antes disso, as regras recusam). */
+export async function lerGabarito(id) {
+  const { db, fs } = await fb();
+  try { const s = await fs.getDoc(fs.doc(db, "gabaritos", id)); return s.exists() ? s.data() : null; }
+  catch { return null; }
 }
 
 // ---------- notas ----------
@@ -95,20 +145,24 @@ export async function salvarProgresso(uid, progresso) {
  * Atividades da v1: materiais de aula que têm prazo (ex.: uma lista ou um Board para entregar).
  * Cada uma ganha uma chave "aulaId:índice" para o aluno marcar como entregue.
  */
-export function atividadesDasAulas(aulas, feitas = {}) {
+export function atividadesDasAulas(aulas, feitas = {}, listas = []) {
   const hoje = hojeISO();
+  const dias = (prazo) => Math.round((new Date(prazo + "T12:00") - new Date(hoje + "T12:00")) / 86400000);
   const itens = [];
   for (const a of aulas) {
     (a.materiais || []).forEach((m, i) => {
       if (!m?.prazo) return;
       const chave = `${a.id}:${i}`;
       const prazo = String(m.prazo).slice(0, 10);
-      itens.push({
-        chave, aula: a, material: m, prazo,
-        entregue: !!feitas[chave],
-        dias: Math.round((new Date(prazo + "T12:00") - new Date(hoje + "T12:00")) / 86400000),
-      });
+      itens.push({ chave, aula: a, material: m, prazo, entregue: !!feitas[chave], dias: dias(prazo), turma: a.turma });
     });
+  }
+  for (const l of listas) {
+    if (!l.prazo) continue;
+    const chave = `lista:${l.id}`;
+    const prazo = String(l.prazo).slice(0, 10);
+    const aula = aulas.find((a) => a.id === l.aula) || { id: "", numero: null, titulo: "" };
+    itens.push({ chave, aula, lista: l, material: { tipo: "lista", titulo: l.titulo, url: `aluno-lista.html?id=${encodeURIComponent(l.id)}` }, prazo, entregue: !!feitas[chave], dias: dias(prazo), turma: l.turma });
   }
   return itens.sort((x, y) => Number(x.entregue) - Number(y.entregue) || x.prazo.localeCompare(y.prazo));
 }

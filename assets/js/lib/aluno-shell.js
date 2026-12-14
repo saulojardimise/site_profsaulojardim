@@ -4,8 +4,10 @@
 // o topo com caminho, sino e iniciais, e chama a página.
 import { modoDemo } from "./firebase.js";
 import { observarUsuario, entrarComGoogle, sair, ehProfessor, erroLogin, emailInstitucional, listaDominios } from "./auth.js";
-import { meuCadastro, criarCadastro, turmasAtivas, lerTurmas, idsTurmas, aulasDasTurmas, meuProgresso, avisosDasTurmas, atividadesDasAulas } from "./aluno-dados.js";
+import { meuCadastro, criarCadastro, turmasAtivas, lerTurmas, idsTurmas, aulasDasTurmas, meuProgresso, avisosDasTurmas, atividadesDasAulas,
+  meuPrecadastro, marcarPrecadastroAtivado, aplicarPrecadastro, solicitarTurma, listasDasTurmas } from "./aluno-dados.js";
 import { esc, icone, iniciais, registrarSW, avatarHTML, fotoReduzida } from "./ui.js";
+import { cartaoSimples, G_LOGO } from "./entrada.js";
 
 const PAGINAS = [
   { id: "inicio", rotulo: "Início", href: "aluno.html" },
@@ -50,30 +52,36 @@ export function areaAluno(pagina, render) {
       if (ehProfessor(user)) { location.replace("prof.html"); return; }
       if (!emailInstitucional(user.email)) return telaDominio(app, user);
       app.innerHTML = '<div class="tela-centro"><p class="vazio">Carregando…</p></div>';
-      const aluno = await meuCadastro(user.uid);
+      const [aluno, precad] = await Promise.all([meuCadastro(user.uid), meuPrecadastro(user.email)]);
       if (vez !== atual) return;
-      if (!aluno) return telaCadastro(app, user);
-      if (aluno.status === "pendente") return telaAviso(app, "Cadastro enviado", "Seu cadastro está aguardando aprovação do professor. Assim que ele aprovar, esta página mostra a sua área de estudos.", user);
-      if (aluno.status !== "aprovado") return telaAviso(app, "Cadastro não aprovado", "Seu cadastro não foi aprovado. Se achar que é um engano, fale com o professor.", user);
+      if (!aluno) return telaCadastro(app, user, precad);
+      if (aluno.bloqueado) return telaAviso(app, "Acesso suspenso", "Seu acesso à área do aluno está suspenso. Se achar que é um engano, fale com o professor.", user);
+      // pré-cadastro feito depois do cadastro: entra direto nas turmas indicadas
+      if (precad?.turmas?.some((t) => !(aluno.aprovadas || []).includes(t))) {
+        try { await aplicarPrecadastro(user.uid, aluno, precad.turmas); } catch (e) { console.error(e); }
+      }
+      if (precad && precad.status !== "ativado") marcarPrecadastroAtivado(user.email).catch((e) => console.error(e));
+      if (!idsTurmas(aluno).length) return telaSemTurma(app, user, aluno);
 
       // dados que várias páginas usam: carregados uma vez só
       const falha = (v) => (e) => { console.error(e); return v; };
       const ids = idsTurmas(aluno);
-      const [turmas, aulas, progresso, avisos] = await Promise.all([
+      const [turmas, aulas, progresso, avisos, listas] = await Promise.all([
         lerTurmas(ids).catch(falha([])),
         aulasDasTurmas(ids).catch(falha([])),
         meuProgresso(user.uid).catch(falha({ aulasVistas: {}, feitas: {} })),
         avisosDasTurmas(ids, 30).catch(falha([])),
+        listasDasTurmas(ids).catch(falha([])),
       ]);
       if (vez !== atual) return;
       const ctx = {
-        user, aluno, turmas, aulas, progresso, avisos,
+        user, aluno, turmas, aulas, progresso, avisos, listas,
         turmaDe: (id) => turmas.find((t) => t.id === id) || null,
         /** "Introdução à Economia" (a disciplina da turma) ou o nome da turma */
         disciplinaDe: (aula) => aula?.disciplina || turmas.find((t) => t.id === aula?.turma)?.disciplina || turmas.find((t) => t.id === aula?.turma)?.nome || (turmas.length === 1 ? (turmas[0].disciplina || turmas[0].nome) : ""),
         nomesDisciplinas: () => turmas.map((t) => t.disciplina || t.nome).join(" · "),
         nome: primeiroNome(aluno.nome || user.displayName),
-        atividades: () => atividadesDasAulas(aulas, progresso.feitas),
+        atividades: () => atividadesDasAulas(aulas, progresso.feitas, listas),
       };
       const main = moldura(app, pagina, ctx);
       await render(ctx, main);
@@ -87,37 +95,6 @@ export function areaAluno(pagina, render) {
 }
 
 // ---------- telas antes da área ----------
-const G_LOGO = `<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>`;
-const CAPELO = `<svg class="capelo" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9L12 5 2 9l10 4 10-4v6"/><path d="M6 10.6V16a6 3 0 0 0 12 0v-5.4"/></svg>`;
-const ONDAS = `<svg class="ondas" viewBox="0 0 800 360" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M800 60 C 690 120 610 190 560 260 L 800 260 Z" fill="#5BC2F5" opacity=".55"/>
-  <path d="M0 120 C 170 110 300 180 430 260 C 560 340 680 350 800 340 L 800 360 L 0 360 Z" fill="#5BC2F5"/>
-  <path d="M800 150 C 640 170 520 220 420 270 C 520 330 680 350 800 345 Z" fill="#0A4FD9"/>
-  <path d="M0 300 C 160 250 330 250 560 300 C 650 320 730 330 800 330 L 800 360 L 0 360 Z" fill="#0A5CFF"/>
-</svg>`;
-
-/** Tela dividida: painel cobalto à esquerda (marca e frase) e o conteúdo à direita. */
-function cartaoSimples(titulo, corpo, { icone: comIcone = true } = {}) {
-  return `<div class="entrada">
-    <section class="entrada-azul" aria-label="Prof. Saulo Jardim">
-      <a class="marca entrada-marca" href="index.html"><img class="foto-perfil" src="${FOTO_PROF}" width="56" height="56" alt=""><span><span class="marca-nome">Prof. Saulo Jardim</span><span class="marca-sub">Ensino, pesquisa e extensão</span></span></a>
-      <div class="entrada-frase">
-        <p class="entrada-titulo">Aprender abre novos caminhos.</p>
-        <p class="entrada-sub">Conhecimento que conecta ideias e transforma o futuro.</p>
-      </div>
-      ${ONDAS}
-    </section>
-    <main class="entrada-form" id="conteudo">
-      <div class="entrada-caixa">
-        ${comIcone ? CAPELO : ""}
-        <h1>${titulo}</h1>
-        ${corpo}
-      </div>
-      <p class="entrada-rodape">Prof. Saulo Jardim · Ambiente de aprendizagem</p>
-    </main>
-  </div>`;
-}
-
 function telaEntrar(app) {
   app.innerHTML = cartaoSimples("Bem-vindo à sua área de estudos", `
     <p class="entrada-lead">Acesse suas aulas, atividades e anotações em um só lugar.</p>
@@ -155,14 +132,15 @@ function telaDominio(app, user) {
   app.querySelector("#btn-sair").addEventListener("click", () => sair());
 }
 
-async function telaCadastro(app, user) {
+async function telaCadastro(app, user, precad) {
   let turmas = [];
   try { turmas = await turmasAtivas(); } catch (e) { console.error(e); }
+  const liberadas = (precad?.turmas || []).filter((id) => turmas.some((t) => t.id === id));
   let foto = user.photoURL || "";
   const hoje = new Date();
   const maxNasc = `${hoje.getFullYear() - 10}-12-31`;
   app.innerHTML = cartaoSimples("Primeiro acesso", `
-    <p>Complete o seu cadastro e marque as disciplinas que você cursa. Depois, o professor aprova o cadastro.</p>
+    <p>${liberadas.length ? "O professor já liberou o seu acesso. Complete o seu cadastro para entrar." : "Complete o seu cadastro e marque as disciplinas que você cursa. Depois, o professor aprova o acesso."}</p>
     <form id="form-cadastro" class="formulario" novalidate>
       <div class="foto-campo">
         <span id="foto-previa">${avatarHTML({ foto, nome: user.displayName }, user, "foto-previa")}</span>
@@ -186,11 +164,14 @@ async function telaCadastro(app, user) {
         <input name="telefone" type="tel" required maxlength="20" autocomplete="tel" placeholder="(22) 99999-9999"></label>
       <fieldset class="campo disciplinas">
         <legend>Disciplinas que você cursa</legend>
-        ${turmas.length ? `<div class="checks">${turmas.map((t) => `
-          <label class="check"><input type="checkbox" name="turmas" value="${esc(t.id)}">
-            <span><strong>${esc(t.disciplina || t.nome)}</strong>${[t.disciplina ? t.nome : "", t.semestre].filter(Boolean).length ? `<small>${esc([t.disciplina ? t.nome : "", t.semestre].filter(Boolean).join(" · "))}</small>` : ""}</span>
-          </label>`).join("")}</div>
-          <p class="ajuda">Marque todas as que você cursa com o professor.</p>`
+        ${turmas.length ? `<div class="checks">${turmas.map((t) => {
+          const lib = liberadas.includes(t.id);
+          return `<label class="check${lib ? " check-liberada" : ""}"><input type="checkbox" name="turmas" value="${esc(t.id)}"${lib ? " checked disabled" : ""}>
+            <span><strong>${esc(t.disciplina || t.nome)}</strong><small>${esc([t.instituicao, t.nome, t.semestre].filter(Boolean).join(" · "))}</small>
+            ${lib ? '<em class="selo selo-ok">Liberada pelo professor</em>' : ""}</span>
+          </label>`;
+        }).join("")}</div>
+          <p class="ajuda">${liberadas.length ? "As disciplinas marcadas pelo professor já estão liberadas. Se cursar outras, marque também: elas ficam aguardando aprovação." : "Marque as disciplinas que você cursa. Cada uma é aprovada pelo professor."}</p>`
         : '<p class="ajuda">Ainda não há disciplinas abertas. Envie o cadastro assim mesmo: o professor inclui você na disciplina certa.</p>'}
       </fieldset>
       <p class="ajuda">Seus dados ficam visíveis só para você e para o professor, e servem apenas para as aulas.</p>
@@ -214,22 +195,53 @@ async function telaCadastro(app, user) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault(); erro.hidden = true;
     const v = (n) => form[n].value.trim();
-    const escolhidas = [...form.querySelectorAll("input[name=turmas]:checked")].map((c) => c.value);
+    const escolhidas = [...form.querySelectorAll("input[name=turmas]:checked:not(:disabled)")].map((c) => c.value);
     if (v("nome").length < 3) return mostrarErro("Escreva seu nome completo.", form.nome);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v("nascimento")) || v("nascimento") > maxNasc || v("nascimento") < "1930-01-01") return mostrarErro("Informe a sua data de nascimento.", form.nascimento);
     if (!v("matricula")) return mostrarErro("Informe o seu número de matrícula.", form.matricula);
     if (v("curso").length < 2) return mostrarErro("Informe o seu curso.", form.curso);
     if (v("telefone").replace(/\D/g, "").length < 10) return mostrarErro("Informe o telefone com DDD.", form.telefone);
-    if (turmas.length && !escolhidas.length) return mostrarErro("Marque pelo menos uma disciplina.", form.querySelector("input[name=turmas]"));
+    if (turmas.length && !escolhidas.length && !liberadas.length) return mostrarErro("Marque pelo menos uma disciplina.", form.querySelector("input[name=turmas]"));
     const b = form.querySelector("button[type=submit]"); b.disabled = true; b.textContent = "Enviando…";
     try {
-      await criarCadastro(user, { nome: v("nome"), turmas: escolhidas, nascimento: v("nascimento"), matricula: v("matricula"), curso: v("curso"), telefone: v("telefone"), foto });
-      telaAviso(app, "Cadastro enviado", "Seu cadastro está aguardando aprovação do professor. Assim que ele aprovar, esta página mostra a sua área de estudos.", user);
+      await criarCadastro(user, { nome: v("nome"), aprovadas: liberadas.length ? precad.turmas : [], pendentes: escolhidas, nascimento: v("nascimento"), matricula: v("matricula"), curso: v("curso"), telefone: v("telefone"), foto });
+      if (liberadas.length) { await marcarPrecadastroAtivado(user.email).catch((e) => console.error(e)); location.reload(); return; }
+      telaAviso(app, "Cadastro enviado", "Seu pedido de acesso está aguardando aprovação do professor. Assim que ele aprovar, esta página mostra a sua área de estudos.", user);
     } catch (e) {
       console.error(e);
       mostrarErro("Não foi possível enviar agora. Tente de novo.");
       b.disabled = false; b.textContent = "Enviar cadastro";
     }
+  });
+}
+
+async function telaSemTurma(app, user, aluno) {
+  let turmas = [];
+  try { turmas = await turmasAtivas(); } catch (e) { console.error(e); }
+  const nome = (id) => { const t = turmas.find((x) => x.id === id); return t ? (t.disciplina || t.nome) + (t.disciplina ? ` · ${t.nome}` : "") : "Disciplina"; };
+  const pend = aluno.pendentes || [], rec = aluno.recusadas || [];
+  const livres = turmas.filter((t) => !pend.includes(t.id) && !rec.includes(t.id));
+  app.innerHTML = cartaoSimples(pend.length ? "Aguardando aprovação" : "Escolha uma disciplina", `
+    <p>${pend.length ? "Seu pedido de acesso está com o professor. Assim que ele aprovar uma disciplina, esta página mostra a sua área de estudos." : "Você ainda não tem acesso a nenhuma disciplina. Peça acesso abaixo."}</p>
+    ${pend.length ? `<ul class="lista-status">${pend.map((id) => `<li><span>${esc(nome(id))}</span><span class="selo selo-aviso">Aguardando</span></li>`).join("")}</ul>` : ""}
+    ${rec.length ? `<ul class="lista-status">${rec.map((id) => `<li><span>${esc(nome(id))}</span><span class="selo selo-atraso">Não aprovado</span></li>`).join("")}</ul>` : ""}
+    ${livres.length ? `<form class="formulario" id="form-pedir" novalidate>
+      <label class="campo"><span>Pedir acesso a outra disciplina</span>
+        <select name="turma"><option value="">Escolha a disciplina</option>${livres.map((t) => `<option value="${esc(t.id)}">${esc(nome(t.id))}</option>`).join("")}</select></label>
+      <p class="erro" id="erro" role="alert" hidden></p>
+      <button class="btn btn-gelo" type="submit">Pedir acesso</button>
+    </form>` : ""}
+    <div class="acoes">
+      <a class="btn btn-secundario" href="index.html">Voltar ao site</a>
+      <button class="btn btn-gelo" type="button" id="btn-sair">Sair</button>
+    </div>`);
+  app.querySelector("#btn-sair").addEventListener("click", () => sair());
+  app.querySelector("#form-pedir")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const t = ev.target.turma.value, erro = app.querySelector("#erro");
+    if (!t) { erro.textContent = "Escolha a disciplina."; erro.hidden = false; return; }
+    try { await solicitarTurma(user.uid, aluno, t); telaSemTurma(app, user, aluno); }
+    catch (e) { console.error(e); erro.textContent = "Não foi possível enviar o pedido. Tente de novo."; erro.hidden = false; }
   });
 }
 

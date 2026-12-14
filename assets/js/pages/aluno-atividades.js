@@ -45,12 +45,12 @@ function item(at) {
   return `<li class="ativ" id="${esc(at.chave)}">
     <div class="ativ-txt">
       <p class="ativ-titulo">${esc(m.titulo || rotuloMaterial(m))}</p>
-      <p class="legenda">Aula ${esc(at.aula.numero ?? "")} · ${esc(at.aula.titulo)} · até ${esc(dataCurta(at.prazo))}</p>
+      <p class="legenda">${esc([at.lista ? "Lista de exercícios" : "", at.aula?.titulo ? `Aula ${at.aula.numero ?? ""} · ${at.aula.titulo}` : ""].filter(Boolean).join(" · "))} · até ${esc(dataCurta(at.prazo))}</p>
       <p class="erro erro-item" hidden>Não foi possível salvar. Tente de novo.</p>
     </div>
     ${seloPrazo(at)}
     <div class="ativ-acoes">
-      ${m.url ? `<a class="btn btn-gelo btn-pequeno" href="${esc(urlSegura(m.url))}" target="_blank" rel="noopener">Abrir</a>` : ""}
+      ${m.url ? `<a class="btn btn-gelo btn-pequeno" href="${esc(urlSegura(m.url))}"${at.lista ? "" : ' target="_blank" rel="noopener"'}>Abrir</a>` : ""}
       ${at.entregue
         ? `<button class="btn btn-secundario btn-pequeno" type="button" data-entregar="${esc(at.chave)}">Desfazer</button>`
         : `<button class="btn btn-principal btn-pequeno" type="button" data-entregar="${esc(at.chave)}">Marcar como entregue</button>`}
