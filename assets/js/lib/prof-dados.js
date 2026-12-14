@@ -1,6 +1,7 @@
 // Dados do painel do professor (o professor lê e escreve tudo; as regras conferem o e-mail).
 import { fb } from "./firebase.js";
 import { emailInstitucional } from "./auth.js";
+import { normalizarAluno } from "./aluno-dados.js";
 
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 const agoraISO = () => new Date().toISOString();
@@ -46,9 +47,7 @@ export const apagarTurma = (id) => apagar("turmas", id);
 export const rotuloTurma = (t) => (t ? [t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ") : "Turma removida");
 
 // ---------- alunos ----------
-export const listarAlunos = async () => (await todos("alunos")).map((a) => ({
-  ...a, aprovadas: a.aprovadas || [], pendentes: a.pendentes || [], recusadas: a.recusadas || [],
-})).sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
+export const listarAlunos = async () => (await todos("alunos")).map(normalizarAluno).sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
 
 /** Muda as listas de turmas do aluno e devolve o aluno atualizado. */
 async function mudarTurmas(aluno, { aprovar = [], recusar = [], remover = [] }) {

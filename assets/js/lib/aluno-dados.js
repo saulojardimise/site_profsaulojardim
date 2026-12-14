@@ -8,7 +8,22 @@ const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 export async function meuCadastro(uid) {
   const { db, fs } = await fb();
   const s = await fs.getDoc(fs.doc(db, "alunos", uid));
-  return s.exists() ? { id: s.id, ...s.data() } : null;
+  return s.exists() ? normalizarAluno({ id: s.id, ...s.data() }) : null;
+}
+
+/**
+ * Cadastros feitos na versão anterior guardavam as disciplinas em "turmas" (ou "turma") com um "status" geral.
+ * Aqui eles viram aprovadas / pendentes / recusadas, como no formato atual.
+ */
+export function normalizarAluno(a) {
+  const legado = (Array.isArray(a.turmas) ? a.turmas : a.turma ? [a.turma] : []).filter(Boolean);
+  const st = a.status;
+  return {
+    ...a,
+    aprovadas: Array.isArray(a.aprovadas) ? a.aprovadas : st === "aprovado" ? legado : [],
+    pendentes: Array.isArray(a.pendentes) ? a.pendentes : st === "aprovado" || st === "recusado" ? [] : legado,
+    recusadas: Array.isArray(a.recusadas) ? a.recusadas : st === "recusado" ? legado : [],
+  };
 }
 
 /** Primeiro acesso. "aprovadas" só pode ter turmas do pré-cadastro do e-mail (as regras conferem). */
@@ -56,7 +71,7 @@ export async function aplicarPrecadastro(uid, aluno, turmas) {
 export async function solicitarTurma(uid, aluno, turmaId) {
   const { db, fs } = await fb();
   const pendentes = [...new Set([...(aluno.pendentes || []), turmaId])].slice(0, 10);
-  await fs.updateDoc(fs.doc(db, "alunos", uid), { pendentes });
+  await fs.updateDoc(fs.doc(db, "alunos", uid), { pendentes, aprovadas: aluno.aprovadas || [] });
   aluno.pendentes = pendentes;
 }
 

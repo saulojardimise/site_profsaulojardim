@@ -514,3 +514,5 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
   .campos-3 { grid-template-columns: minmax(0, 1fr); }
   .campos-3 .campo-largo { grid-column: auto; }
 }
+
+.aviso-caixa { width: 100%; padding: 14px 16px; border-radius: 12px; background: var(--aviso-bg); color: var(--aviso) !important; font-weight: 600; text-align: left; }

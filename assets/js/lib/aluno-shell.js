@@ -134,7 +134,7 @@ function telaDominio(app, user) {
 
 async function telaCadastro(app, user, precad) {
   let turmas = [];
-  try { turmas = await turmasAtivas(); } catch (e) { console.error(e); }
+  try { turmas = await turmasAtivas(); } catch (e) { console.error("turmas:", e); }
   const liberadas = (precad?.turmas || []).filter((id) => turmas.some((t) => t.id === id));
   let foto = user.photoURL || "";
   const hoje = new Date();
@@ -216,13 +216,13 @@ async function telaCadastro(app, user, precad) {
 }
 
 async function telaSemTurma(app, user, aluno) {
-  let turmas = [];
-  try { turmas = await turmasAtivas(); } catch (e) { console.error(e); }
+  let turmas = [], falhou = false;
+  try { turmas = await turmasAtivas(); } catch (e) { console.error(e); falhou = true; }
   const nome = (id) => { const t = turmas.find((x) => x.id === id); return t ? (t.disciplina || t.nome) + (t.disciplina ? ` · ${t.nome}` : "") : "Disciplina"; };
   const pend = aluno.pendentes || [], rec = aluno.recusadas || [];
   const livres = turmas.filter((t) => !pend.includes(t.id) && !rec.includes(t.id));
   app.innerHTML = cartaoSimples(pend.length ? "Aguardando aprovação" : "Escolha uma disciplina", `
-    <p>${pend.length ? "Seu pedido de acesso está com o professor. Assim que ele aprovar uma disciplina, esta página mostra a sua área de estudos." : "Você ainda não tem acesso a nenhuma disciplina. Peça acesso abaixo."}</p>
+    <p>${pend.length ? "Seu pedido de acesso está com o professor. Assim que ele aprovar uma disciplina, esta página mostra a sua área de estudos." : (livres.length ? "Você ainda não tem acesso a nenhuma disciplina. Peça acesso abaixo." : "Você ainda não tem acesso a nenhuma disciplina.")}</p>
     ${pend.length ? `<ul class="lista-status">${pend.map((id) => `<li><span>${esc(nome(id))}</span><span class="selo selo-aviso">Aguardando</span></li>`).join("")}</ul>` : ""}
     ${rec.length ? `<ul class="lista-status">${rec.map((id) => `<li><span>${esc(nome(id))}</span><span class="selo selo-atraso">Não aprovado</span></li>`).join("")}</ul>` : ""}
     ${livres.length ? `<form class="formulario" id="form-pedir" novalidate>
@@ -231,6 +231,9 @@ async function telaSemTurma(app, user, aluno) {
       <p class="erro" id="erro" role="alert" hidden></p>
       <button class="btn btn-gelo" type="submit">Pedir acesso</button>
     </form>` : ""}
+    ${!livres.length && !pend.length ? `<p class="aviso-caixa">${falhou
+      ? "Não foi possível carregar as disciplinas agora. Recarregue a página em instantes."
+      : "Ainda não há disciplinas abertas para pedir acesso. Avise o professor: ele pode abrir a disciplina ou pré-cadastrar o seu e-mail."}</p>` : ""}
     <div class="acoes">
       <a class="btn btn-secundario" href="index.html">Voltar ao site</a>
       <button class="btn btn-gelo" type="button" id="btn-sair">Sair</button>
