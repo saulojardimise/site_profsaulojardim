@@ -653,3 +653,5 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 }
 .barra-lote + .lista-alunos { margin-top: 16px; }
 .apagar-bloqueado { opacity: .55; }
+.zona-perigo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 24px; padding: 16px; border: 1px solid #F3C9C4; border-radius: 14px; background: #FFF7F6; }
+.zona-perigo .legenda { max-width: 60ch; }

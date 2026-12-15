@@ -81,6 +81,11 @@ areaProfessor("turmas", async (ctx, main) => {
             <button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button>
           </div>
         </form>
+        ${t ? `<div class="zona-perigo">
+          <div><p class="ativ-titulo">Apagar esta turma</p>
+            <p class="legenda">${conta(t.id, "aprovadas") + conta(t.id, "pendentes") ? `Ela tem ${conta(t.id, "aprovadas") + conta(t.id, "pendentes")} ${conta(t.id, "aprovadas") + conta(t.id, "pendentes") === 1 ? "aluno" : "alunos"}: tire os alunos antes. Para guardar o histórico (notas e presença), use Encerrar.` : "Não tem volta. A biblioteca de aulas da disciplina não é apagada."}</p></div>
+          ${conta(t.id, "aprovadas") + conta(t.id, "pendentes") ? "" : `<button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(t.id)}">${icone("lixo")}<span>Apagar turma</span></button>`}
+        </div>` : ""}
       </section>
       ${ctx.turmas.length ? [...grupos].map(([g, ts]) => `
         <section class="cartao" aria-label="${esc(g)}">
@@ -98,8 +103,6 @@ areaProfessor("turmas", async (ctx, main) => {
                 <a class="btn btn-principal btn-pequeno" href="prof-turma.html?id=${encodeURIComponent(x.id)}">Abrir turma</a>
                 <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(x.id)}">${icone("lapis")}Editar</button>
                 <button class="btn btn-gelo btn-pequeno" type="button" data-abrir="${esc(x.id)}">${x.ativa === false ? "Reabrir" : "Encerrar"}</button>
-                ${conta(x.id, "aprovadas") + conta(x.id, "pendentes") === 0 ? `<button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(x.id)}">${icone("lixo")}<span>Apagar</span></button>`
-                  : `<button class="btn btn-perigo btn-pequeno apagar-bloqueado" type="button" data-nao-apagar="${conta(x.id, "aprovadas") + conta(x.id, "pendentes")}" title="Só dá para apagar turma sem alunos">${icone("lixo")}<span>Apagar</span></button>`}
               </div>
             </li>`).join("")}</ul>
         </section>`).join("") : '<section class="cartao"><p class="vazio">Nenhuma turma ainda. Crie a primeira acima.</p></section>'}`;
@@ -169,10 +172,6 @@ areaProfessor("turmas", async (ctx, main) => {
       const x = ctx.turmas.find((y) => y.id === b.dataset.abrir);
       try { await salvarTurma(x.id, { ...x, ativa: x.ativa === false }); x.ativa = x.ativa === false; desenhar(); }
       catch (e) { console.error(e); avisar("Não foi possível salvar.", "erro"); }
-    }));
-    el.querySelectorAll("[data-nao-apagar]").forEach((b) => b.addEventListener("click", () => {
-      const n = Number(b.dataset.naoApagar);
-      avisar(`Esta turma tem ${n} ${n === 1 ? "aluno" : "alunos"}. Para apagar, tire os alunos antes. Para guardar o histórico (notas e presença), use Encerrar.`, "erro");
     }));
     el.querySelectorAll("[data-apagar]").forEach((b) => confirmarDuasVezes(b, async () => {
       await apagarTurma(b.dataset.apagar);

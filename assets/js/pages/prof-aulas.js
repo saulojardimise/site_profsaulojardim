@@ -1,40 +1,32 @@
 // prof-aulas.html: Aulas e materiais.
 // • Biblioteca (#biblioteca): disciplinas permanentes e suas aulas, com a apresentação em Board
 //   (envio do PDF), arquivos e links. Fica salva para usar todo semestre.
-// • Programação (#programacao): em cada turma do semestre, quais aulas da biblioteca estão
-//   liberadas, em que data, prazos dos materiais e o Board da turma para apresentar.
+// A programação de cada turma (liberar aulas, Board da turma) fica na página da turma (prof-turma.html).
 import { areaProfessor, avisar, confirmarDuasVezes } from "../lib/prof-shell.js";
 import {
   listarDisciplinas, salvarDisciplina, apagarDisciplina, INSTITUICOES, instDaDisciplina, listarBiblioteca, apagarAulaBiblioteca, apagarArquivo,
-  listarProgramacao, apagarProgramacao, salvarTurma, rotuloTurma,
+  listarProgramacao, apagarProgramacao, salvarTurma,
 } from "../lib/prof-dados.js";
 import { montarEditorAula } from "../lib/editor-aula.js";
-import { montarProgramacao } from "../lib/prog-turma.js";
 import { esc, icone } from "../lib/ui.js";
 
-const ABAS = [{ id: "biblioteca", rotulo: "Biblioteca" }, { id: "programacao", rotulo: "Programação das turmas" }];
 
 areaProfessor("aulas", async (ctx, main) => {
   const [disciplinas, aulas, programacao] = await Promise.all([listarDisciplinas(), listarBiblioteca(), listarProgramacao()]);
   const estado = {
     disc: "", editando: null, rascunho: null, nbNovos: [], novaDisc: false, editDisc: null,
-    turma: (ctx.turmas.find((t) => t.ativa !== false) || ctx.turmas[0])?.id || "",
   };
   estado.disc = disciplinas[0]?.id || "";
   const discDe = (id) => disciplinas.find((d) => d.id === id);
   const aulasDa = (id) => aulas.filter((a) => a.disciplinaId === id).sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
   const turmasDa = (id) => ctx.turmas.filter((t) => t.disciplinaId === id);
 
-  const abaAtual = () => (location.hash === "#programacao" ? "programacao" : "biblioteca");
   const desenhar = () => {
-    const aba = abaAtual();
     main.innerHTML = `
-      <div class="saudacao"><div><h1>Aulas e materiais</h1><p>Sua biblioteca de aulas por disciplina (vale para todo semestre) e a programação de cada turma.</p></div></div>
-      <div class="abas-int" role="tablist" aria-label="Seções">${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}">${a.rotulo}</a>`).join("")}</div>
+      <div class="saudacao"><div><h1>Aulas e materiais</h1><p>Sua biblioteca de aulas por disciplina, para usar em todo semestre. Para liberar aulas a uma turma, abra a turma.</p></div></div>
       <div id="aba" class="aba-pilha"></div>`;
-    (aba === "programacao" ? abaProgramacao : abaBiblioteca)(main.querySelector("#aba"));
+    abaBiblioteca(main.querySelector("#aba"));
   };
-  window.addEventListener("hashchange", () => { estado.editando = null; desenhar(); });
 
   // =================== BIBLIOTECA ===================
   function abaBiblioteca(el) {
@@ -50,7 +42,7 @@ areaProfessor("aulas", async (ctx, main) => {
       ${d ? `
         <div class="saudacao cab-disc"><div><h2 class="titulo-sec">${esc(d.nome)}</h2>
           <p class="insts-disc">${instDaDisciplina(d, ctx.turmas).length ? instDaDisciplina(d, ctx.turmas).map((i) => `<span class="tag-inst">${esc(i)}</span>`).join("") : '<span class="legenda">Nenhuma instituição marcada</span>'}</p>
-          <p>${aulasDa(d.id).length} ${aulasDa(d.id).length === 1 ? "aula" : "aulas"}${turmasDa(d.id).length ? ` · usada por ${turmasDa(d.id).map((t) => esc([t.instituicao, t.nome, t.semestre].filter(Boolean).join(" "))).join(", ")}` : " · nenhuma turma usa ainda"}</p></div>
+          <p>${aulasDa(d.id).length} ${aulasDa(d.id).length === 1 ? "aula" : "aulas"}${turmasDa(d.id).length ? ` · turmas: ${turmasDa(d.id).map((t) => `<a href="prof-turma.html?id=${encodeURIComponent(t.id)}">${esc([t.instituicao, t.nome, t.semestre].filter(Boolean).join(" "))}</a>`).join(", ")}` : " · nenhuma turma usa ainda"}</p></div>
           <div class="acoes" style="margin:0">
             <button class="btn btn-gelo btn-pequeno" type="button" id="editar-disc">${icone("lapis")}Editar disciplina</button>
             ${!aulasDa(d.id).length && !turmasDa(d.id).length ? `<button class="btn btn-perigo btn-pequeno" type="button" id="apagar-disc">${icone("lixo")}<span>Apagar disciplina</span></button>` : ""}
@@ -66,7 +58,6 @@ areaProfessor("aulas", async (ctx, main) => {
             </div>
             <div class="tl-acoes">
               ${a.board ? `<a class="btn btn-gelo btn-pequeno" href="board/material.html?id=${encodeURIComponent(a.board.material)}" target="_blank" rel="noopener">${icone("olho")}Abrir Board</a>` : ""}
-              <a class="btn btn-gelo btn-pequeno" href="#programacao" title="Liberar esta aula para uma turma, com data e prazos">${icone("calendario")}Usar na turma</a>
               <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(a.id)}">${icone("lapis")}Editar</button>
               <button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(a.id)}">${icone("lixo")}<span>Apagar</span></button>
             </div>
@@ -148,30 +139,6 @@ areaProfessor("aulas", async (ctx, main) => {
         estado.editando = null;
         avisar(ant ? "Aula salva." : "Aula criada na biblioteca."); desenhar();
       },
-    });
-  }
-
-  // =================== PROGRAMAÇÃO ===================
-  function abaProgramacao(el) {
-    const t = ctx.turmaDe(estado.turma);
-    const d = t ? discDe(t.disciplinaId) : null;
-    const lista = d ? aulasDa(d.id) : [];
-    el.innerHTML = `
-      <div class="barra-filtros">
-        <select id="sel-turma" aria-label="Turma">${ctx.turmas.map((x) => `<option value="${esc(x.id)}"${x.id === estado.turma ? " selected" : ""}>${esc([x.instituicao, rotuloTurma(x)].filter(Boolean).join(" · "))}${x.ativa === false ? " (encerrada)" : ""}</option>`).join("")}</select>
-      </div>
-      ${!ctx.turmas.length ? '<section class="cartao"><p class="vazio">Crie uma turma em Turmas e alunos.</p></section>'
-      : !d ? `<section class="cartao"><p class="vazio" style="margin-bottom:12px">Esta turma ainda não está ligada a uma disciplina da biblioteca.</p>
-          ${disciplinas.length ? `<div class="pedir-linha"><select id="ligar-disc" aria-label="Disciplina da biblioteca">${disciplinas.map((x) => `<option value="${esc(x.id)}"${norm(x.nome) === norm(t.disciplina) ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</select>
-            <button class="btn btn-principal btn-pequeno" type="button" id="btn-ligar">Usar esta disciplina</button></div>` : '<p class="legenda">Crie a disciplina na aba Biblioteca.</p>'}</section>`
-      : `<p class="tl-principal" style="margin-bottom:12px"><strong>${esc(d.nome)}</strong> · <a href="prof-turma.html?id=${encodeURIComponent(t.id)}">abrir a página da turma</a></p><div id="prog-lista"></div>`}`;
-    if (d) montarProgramacao(el.querySelector("#prog-lista"), { t, lista, programacao, aoMudar: desenhar });
-
-    el.querySelector("#sel-turma")?.addEventListener("change", (e) => { estado.turma = e.target.value; desenhar(); });
-    el.querySelector("#btn-ligar")?.addEventListener("click", async () => {
-      const did = el.querySelector("#ligar-disc").value, dd = discDe(did);
-      try { t.disciplinaId = did; t.disciplina = dd.nome; await salvarTurma(t.id, t); avisar("Turma ligada à disciplina."); desenhar(); }
-      catch (e) { console.error(e); avisar("Não foi possível salvar.", "erro"); }
     });
   }
 
