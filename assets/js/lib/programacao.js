@@ -16,8 +16,7 @@ export const linkFolha = (folha, extra = "") => `./board/f.html?id=${encodeURICo
 export function mesclar(aula, prog) {
   const materiais = (aula.materiais || []).map((m, i) => {
     const x = { ...m, _i: i }; // índice original: a chave da atividade não muda quando entra o Board
-    const prazo = prog?.prazos?.[String(i)];
-    if (prazo) x.prazo = prazo; else delete x.prazo;
+    delete x.prazo; // aula liberada = tudo disponível; prazos ficam nas listas de exercícios
     return x;
   });
   if (prog?.folha) materiais.unshift({ tipo: "board", titulo: "Apresentação", url: linkFolha(prog.folha), _i: -1 });
@@ -35,8 +34,8 @@ export function mesclar(aula, prog) {
     board: aula.board || null,
     folha: prog?.folha || "",
     folhaMaterial: prog?.folhaMaterial || "",
-    data: prog?.data || "",
-    hora: prog?.hora || "",
+    data: "",
+    hora: "",
     status: prog?.status === "liberada" ? "publicada" : "rascunho",
     materiais,
   };

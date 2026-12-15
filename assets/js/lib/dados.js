@@ -41,7 +41,9 @@ export function aulaEmDestaque(aulas) {
   if (futuras.length) return { aula: futuras[0], tipo: "proxima" };
   const passadas = comData.filter((a) => a.data < hoje).sort((a, b) => b.data.localeCompare(a.data));
   if (passadas.length) return { aula: passadas[0], tipo: "ultima" };
-  return null;
+  // sem datas: a aula liberada de número mais alto
+  const ultima = [...aulas].sort((a, b) => (b.numero ?? 0) - (a.numero ?? 0))[0];
+  return ultima ? { aula: ultima, tipo: "ultima" } : null;
 }
 
 // ---------- modo demonstração (sem Firebase): só para ver o visual ----------

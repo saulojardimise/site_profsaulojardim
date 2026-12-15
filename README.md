@@ -47,14 +47,15 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, *
 **Aulas e materiais (biblioteca + programação):**
 - **Biblioteca** — por disciplina, não por semestre: cada aula guarda número, título, a apresentação (PDF enviado e convertido em Board) e materiais (PDF, link, Colab, vídeo). Serve para todo semestre.
 - No envio do PDF, a caixa **"Transformar lacunas "_____" em campos de resposta"** vem desmarcada (aula em datashow). Marque só nas apresentações em que quiser campos.
-- **Programação das turmas** — escolha a turma e, em cada aula: liberar/ocultar para os alunos, data, horário e prazo de cada material. Tudo nasce oculto; "Liberar todas" libera de uma vez. Grava sozinho.
+- **Programação das turmas** — escolha a turma e libere ou oculte cada aula (liberar = a aula e todos os materiais). Tudo nasce oculto; "Liberar todas" libera de uma vez.
 - **Preparar Board da turma** cria a cópia do Board para aquela turma (anotações e presença ficam separadas por turma). **Apresentar** abre o Board no datashow; o aluno vê o mesmo Board dentro da página da aula.
 - **Notebook do Colab (.ipynb):** em Materiais e links, escolha "Notebook do Colab (.ipynb)" e envie o arquivo (até 8 MB; se passar, limpe as saídas no Colab). Ele fica guardado no próprio Firestore, em partes (sem Storage pago). A turma abre a página do notebook, baixa o arquivo e faz o upload no Colab, com o passo a passo na tela.
 - **Turma segue o professor:** durante a aula (depois de "Iniciar aula" e antes de "Concluir"), com o professor com o Board aberto, a turma vê só a página em que ele está e acompanha sozinha; continua escrevendo, mas não troca de página. O botão "🔒 Turma segue você / 🔓 Turma navega livre" alterna. Se o professor fechar o Board ou ficar mais de 1 minuto fora, a turma é liberada. Isso só esconde as páginas na tela: para proteger o gabarito depois da aula, use "A turma vê até a página N" ao concluir.
 - O Board é o do repositório `saulojardimise/board`, copiado em `board/` e ligado ao Firebase do site (sem login anônimo: o aluno entra com o e-mail institucional).
 
 **Página da turma** (Turmas e alunos → Abrir turma), em quatro abas:
-- **Aulas:** as aulas da disciplina para esta turma (liberar, data, horário, prazos, Board da turma). "Nova aula" cria a aula na biblioteca da disciplina (com Board já enviado, PDF novo, notebook .ipynb, links) e já a coloca na turma. **Cronograma automático:** dias da semana + horário + primeira data preenchem as datas em sequência.
+- **Aulas:** as aulas da disciplina para esta turma. Liberar uma aula libera a aula e todos os materiais (sem datas nem prazos por aula; prazos só nas listas). "Nova aula" cria a aula na biblioteca da disciplina (com Board já enviado, PDF novo, notebook .ipynb, links) e já a coloca na turma.
+- **Dias e horários:** pedidos ao criar ou editar a turma (cada dia com início e fim).
 - **Alunos:** matriculados (matrícula, curso, e-mail, WhatsApp), presença, aulas vistas, atividades feitas e média; pedidos de acesso desta turma para aprovar ou recusar.
 - **Presença:** conta quando o aluno abre o Board da turma durante a aula (entre "Iniciar aula" e "Concluir"). Fica em `frequencia/<board>__<aluno>`.
 - **Atividades e notas:** atividades com prazo, quantos entregaram, o que falta corrigir e o quadro de notas.

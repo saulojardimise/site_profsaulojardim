@@ -113,7 +113,7 @@ export async function aulasDasTurmas(ids) {
   const aulas = await lerAulasBiblioteca([...new Set(progs.map((p) => p.aula))]);
   return progs.map((p) => { const a = aulas.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; })
     .filter(Boolean)
-    .sort((a, b) => String(a.data || "9").localeCompare(String(b.data || "9")) || (a.numero ?? 0) - (b.numero ?? 0));
+    .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
 }
 
 /** Aulas da biblioteca pelo id. */

@@ -9,6 +9,7 @@ import {
 import { mesclar, idProgramacao } from "../lib/programacao.js";
 import { montarEditorAula } from "../lib/editor-aula.js";
 import { montarProgramacao } from "../lib/prog-turma.js";
+import { textoAgenda as diasTexto } from "../lib/agenda.js";
 import { esc, icone, avatarHTML, formatarNota, dataCurta, dataRelativa, partesAviso } from "../lib/ui.js";
 
 const ABAS = [
@@ -94,7 +95,7 @@ areaProfessor("turmas", async (ctx, main) => {
     const abrir = (aula) => {
       estado.editando = aula?.id || "nova";
       montarEditorAula(el.querySelector("#editor-aula"), {
-        aula, disciplina: disc, programacao, turma: { hora: t.agenda?.hora || "" },
+        aula, disciplina: disc, programacao, turma: {},
         numero: Math.max(0, ...aulasDisc().map((x) => Number(x.numero) || 0)) + 1,
         emUso: (mat, aulaId) => biblioteca.some((x) => x.id !== aulaId && x.board?.material === mat),
         aoCancelar: () => { estado.editando = null; desenhar(); },
@@ -102,7 +103,7 @@ areaProfessor("turmas", async (ctx, main) => {
           const ant = biblioteca.find((x) => x.id === salva.id);
           if (ant) Object.assign(ant, salva); else biblioteca.push(salva);
           if (extra) { // nova aula: já entra na programação desta turma
-            const p = { turma: t.id, aula: salva.id, disciplinaId: disc.id, status: extra.liberar ? "liberada" : "oculta", data: extra.data, hora: extra.hora, prazos: {} };
+            const p = { turma: t.id, aula: salva.id, disciplinaId: disc.id, status: extra.liberar ? "liberada" : "oculta", prazos: {} };
             await salvarProgramacao(p);
             programacao.push({ ...p, id: idProgramacao(t.id, salva.id) });
           }
@@ -169,7 +170,7 @@ areaProfessor("turmas", async (ctx, main) => {
     const corrigidas = (at) => lista.filter((a) => typeof nota(a.id, at.id) === "number").length;
     el.innerHTML = `
       <section class="cartao" aria-labelledby="t-ativ">
-        <div class="cartao-topo"><div><h2 id="t-ativ">Atividades (${ats.length})</h2><p class="legenda">Materiais com prazo nas aulas e listas de exercícios desta turma.</p></div>
+        <div class="cartao-topo"><div><h2 id="t-ativ">Atividades (${ats.length})</h2><p class="legenda">Listas de exercícios desta turma.</p></div>
           <a class="btn btn-gelo btn-pequeno" href="prof-listas.html">${icone("novo")}Nova lista</a></div>
         ${ats.length ? `<ul class="tabela-linhas">${ats.map((at) => {
           const e = entregues(at), c = corrigidas(at), falta = Math.max(0, e - c);
@@ -177,7 +178,7 @@ areaProfessor("turmas", async (ctx, main) => {
               <p class="legenda">${esc(at.origem)} · prazo ${esc(dataCurta(at.prazo))} · ${e} de ${lista.length} ${e === 1 ? "entregou" : "entregaram"} · ${c} com nota</p></div>
             ${falta ? `<span class="selo selo-aviso">${falta} para corrigir</span>` : ""}
             <div class="tl-acoes"><a class="btn btn-gelo btn-pequeno" href="prof-entregas.html#${encodeURIComponent(`${t.id}|${at.id}`)}">${icone("lapis")}Corrigir</a></div></li>`;
-        }).join("")}</ul>` : '<p class="vazio">Nenhuma atividade com prazo. Dê prazo a um material na aba Aulas ou crie uma lista.</p>'}
+        }).join("")}</ul>` : '<p class="vazio">Nenhuma lista para esta turma ainda.</p>'}
       </section>
       ${ats.length && lista.length ? `<section class="cartao" aria-labelledby="t-notas"><h2 id="t-notas">Notas</h2>
         <div class="tabela-rolagem"><table class="tabela-turma tabela-turma-notas">
@@ -247,5 +248,4 @@ areaProfessor("turmas", async (ctx, main) => {
   desenhar();
 });
 
-const NOMES_DIAS = { 1: "seg", 2: "ter", 3: "qua", 4: "qui", 5: "sex", 6: "sáb" };
-const diasTexto = (ag) => `${ag.dias.map((d) => NOMES_DIAS[d]).join(", ")}${ag.hora ? ` · ${ag.hora}` : ""}`;
+

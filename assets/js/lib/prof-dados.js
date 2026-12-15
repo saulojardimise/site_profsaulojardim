@@ -43,7 +43,11 @@ export function salvarTurma(id, t) {
     criado_em: t.criado_em || agoraISO(),
   };
   // dias e horário da turma (cronograma automático)
-  if (t.agenda) d.agenda = { inicio: String(t.agenda.inicio || ""), dias: (t.agenda.dias || []).map(String).slice(0, 7), hora: String(t.agenda.hora || "").slice(0, 40) };
+  if (t.agenda) {
+    const dias = (t.agenda.dias || []).map(String).filter((x) => /^[1-6]$/.test(x)).slice(0, 6);
+    const hh = (x) => (/^\d{2}:\d{2}$/.test(x || "") ? x : "");
+    d.agenda = { dias, horarios: Object.fromEntries(dias.map((x) => [x, { ini: hh(t.agenda.horarios?.[x]?.ini), fim: hh(t.agenda.horarios?.[x]?.fim) }])) };
+  }
   return gravar("turmas", id, d);
 }
 export const apagarTurma = (id) => apagar("turmas", id);

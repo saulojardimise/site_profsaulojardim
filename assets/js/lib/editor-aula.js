@@ -43,15 +43,9 @@ export function montarEditorAula(caixa, op) {
         <fieldset class="campo"><legend>Materiais e links</legend>
           <div id="materiais"></div>
           <button class="btn btn-gelo btn-pequeno" type="button" id="add-mat">${icone("novo")}Adicionar material</button>
-          <p class="ajuda">Notebook do Colab (envie o .ipynb), listas em PDF, vídeos, artigos… ${op.turma ? "Os prazos ficam na lista de aulas da turma." : "Os prazos são definidos por turma, na Programação."}</p>
+          <p class="ajuda">Notebook do Colab (envie o .ipynb), listas em PDF, vídeos, artigos…</p>
         </fieldset>
-        ${op.turma && !a ? `<fieldset class="campo"><legend>Nesta turma</legend>
-          <div class="campos-3">
-            <label class="campo"><span>Data <em class="opcional">(opcional)</em></span><input type="date" name="data"></label>
-            <label class="campo"><span>Horário <em class="opcional">(opcional)</em></span><input name="hora" maxlength="40" placeholder="19h às 21h" value="${esc(op.turma.hora || "")}"></label>
-          </div>
-          <label class="check check-simples"><input type="checkbox" name="liberar"><span>Liberar já para os alunos</span></label>
-        </fieldset>` : ""}
+        ${op.turma && !a ? '<label class="check check-simples"><input type="checkbox" name="liberar"><span>Liberar já para a turma (a aula e todos os materiais)</span></label>' : ""}
         <p class="erro" id="erro" role="alert" hidden></p>
         <div class="acoes" style="margin:0"><button class="btn btn-principal" type="submit">${a ? "Salvar aula" : "Criar aula"}</button><button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button></div>
       </form>
@@ -195,7 +189,7 @@ export function montarEditorAula(caixa, op) {
       const ficam = new Set(dados.materiais.map((m) => m.arquivo).filter(Boolean));
       for (const x of [...(a?.materiais || []).map((m) => m.arquivo), ...est.nbNovos]) if (x && !ficam.has(x)) apagarArquivo(x).catch(() => {});
       const salva = { ...dados, id, numero: Number(dados.numero) || 0, titulo: dados.titulo.trim() };
-      const extra = op.turma && !a ? { data: f.data.value, hora: f.hora.value.trim(), liberar: f.liberar.checked } : null;
+      const extra = op.turma && !a ? { liberar: f.liberar.checked } : null;
       await op.aoSalvar(salva, extra);
     } catch (e) { console.error(e); falha("Não foi possível salvar. Tente de novo."); btn.disabled = false; }
   });

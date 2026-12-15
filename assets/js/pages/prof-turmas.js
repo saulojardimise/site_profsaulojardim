@@ -5,6 +5,7 @@ import {
   listarPrecadastros, preCadastrar, apagarPrecadastro,
 } from "../lib/prof-dados.js";
 import { emailInstitucional, listaDominios } from "../lib/auth.js";
+import { DIAS, textoAgenda } from "../lib/agenda.js";
 import { esc, icone, dataLonga, avatarHTML } from "../lib/ui.js";
 
 const ABAS = [
@@ -61,6 +62,15 @@ areaProfessor("turmas", async (ctx, main) => {
           <label class="campo"><span>Disciplina</span>
             <select name="disciplinaId" required></select></label>
           <p class="ajuda" id="ajuda-disc">A turma usa as aulas desta disciplina, que ficam salvas em Aulas e materiais. Só aparecem as disciplinas da instituição escolhida; para criar uma, vá em <a href="prof-aulas.html">Aulas e materiais</a>.</p>
+          <fieldset class="campo grupo-dias"><legend>Dias e horários das aulas</legend>
+            <div class="dias-turma">${DIAS.map(([v, c, nome]) => { const h = t?.agenda?.horarios?.[v] || {}; const on = (t?.agenda?.dias || []).includes(v); return `
+              <div class="dia-turma${on ? " ativo" : ""}" data-dia="${v}">
+                <label class="check check-simples"><input type="checkbox" name="dia" value="${v}"${on ? " checked" : ""}><span>${c}</span></label>
+                <label class="hora-dia"><span class="sr-only">Início na ${nome}</span><input type="time" name="ini-${v}" value="${esc(h.ini || "")}"${on ? "" : " disabled"}></label>
+                <span class="ate" aria-hidden="true">às</span>
+                <label class="hora-dia"><span class="sr-only">Fim na ${nome}</span><input type="time" name="fim-${v}" value="${esc(h.fim || "")}"${on ? "" : " disabled"}></label>
+              </div>`; }).join("")}</div>
+          </fieldset>
           <label class="campo"><span>Semestre</span><input name="semestre" maxlength="20" value="${esc(t?.semestre || "")}" placeholder="2027.1"></label>
           <label class="check check-simples"><input type="checkbox" name="varias"${t?.nome ? " checked" : ""}><span>Esta disciplina tem mais de uma turma neste semestre</span></label>
           <label class="campo" id="campo-nome"${t?.nome ? "" : " hidden"}><span>Nome desta turma</span><input name="nome" maxlength="80" value="${esc(t?.nome || "")}" placeholder="Turma A, Noite, Manhã…"></label>
@@ -81,6 +91,7 @@ areaProfessor("turmas", async (ctx, main) => {
                 <p class="ativ-titulo"><a class="turma-link" href="prof-turma.html?id=${encodeURIComponent(x.id)}">${esc(x.disciplina)}</a></p>
                 ${x.disciplinaId && discDe(x.disciplinaId) ? "" : '<p class="legenda aviso-disc">⚠ Sem disciplina da biblioteca: toque em Editar e escolha a disciplina.</p>'}
                 <p class="legenda">${esc([x.nome, x.semestre].filter(Boolean).join(" · ") || "Turma única")} · ${conta(x.id, "aprovadas")} ${conta(x.id, "aprovadas") === 1 ? "aluno" : "alunos"}${conta(x.id, "pendentes") ? ` · ${conta(x.id, "pendentes")} aguardando` : ""}</p>
+                ${x.agenda?.dias?.length ? `<p class="legenda">${icone("calendario")} ${esc(textoAgenda(x.agenda))}</p>` : '<p class="legenda aviso-disc">⚠ Sem dias e horários: toque em Editar para informar.</p>'}
               </div>
               <span class="selo ${x.ativa === false ? "selo-cinza" : "selo-ok"}">${x.ativa === false ? "Encerrada" : "Aberta"}</span>
               <div class="tl-acoes">
@@ -108,6 +119,16 @@ areaProfessor("turmas", async (ctx, main) => {
       f.disciplinaId.disabled = !i || (!daInst.length && !semInst.length);
     };
     f.instituicao.addEventListener("change", () => { f.disciplinaId.value = ""; pintarDisciplinas(); });
+    // dias da semana: marcar o dia libera os horários; o primeiro horário preenchido vale de sugestão para os outros
+    f.querySelectorAll("[name=dia]").forEach((c) => c.addEventListener("change", () => {
+      const linha = c.closest(".dia-turma"), ini = f[`ini-${c.value}`], fim = f[`fim-${c.value}`];
+      linha.classList.toggle("ativo", c.checked); ini.disabled = fim.disabled = !c.checked;
+      if (c.checked && !ini.value) {
+        const outro = [...f.querySelectorAll("[name=dia]:checked")].map((x) => x.value).find((v) => v !== c.value && f[`ini-${v}`].value);
+        if (outro) { ini.value = f[`ini-${outro}`].value; fim.value = f[`fim-${outro}`].value; }
+      }
+      if (c.checked && !ini.value) ini.focus();
+    }));
     f.outra.addEventListener("input", pintarDisciplinas);
     pintarDisciplinas();
     f.varias.addEventListener("change", () => { el.querySelector("#campo-nome").hidden = !f.varias.checked; if (f.varias.checked) f.nome.focus(); });
@@ -119,6 +140,13 @@ areaProfessor("turmas", async (ctx, main) => {
       if (!instituicao) { erro.textContent = "Escolha a instituição."; erro.hidden = false; f.instituicao.focus(); return; }
       const discId = f.disciplinaId.value, dd = discDe(discId);
       if (!dd) { erro.textContent = "Escolha a disciplina da turma. Se ela não existe, crie antes em Aulas e materiais."; erro.hidden = false; f.disciplinaId.focus(); return; }
+      const dias = [...f.querySelectorAll("[name=dia]:checked")].map((c) => c.value);
+      if (!dias.length) { erro.textContent = "Marque os dias da semana em que a turma tem aula."; erro.hidden = false; f.querySelector("[name=dia]").focus(); return; }
+      const semHora = dias.find((v) => !f[`ini-${v}`].value || !f[`fim-${v}`].value);
+      if (semHora) { erro.textContent = "Informe o horário de início e de fim de cada dia marcado."; erro.hidden = false; f[`ini-${semHora}`].focus(); return; }
+      const ruim = dias.find((v) => f[`fim-${v}`].value <= f[`ini-${v}`].value);
+      if (ruim) { erro.textContent = "O fim da aula precisa ser depois do início."; erro.hidden = false; f[`fim-${ruim}`].focus(); return; }
+      const agenda = { dias, horarios: Object.fromEntries(dias.map((v) => [v, { ini: f[`ini-${v}`].value, fim: f[`fim-${v}`].value }])) };
       if (f.varias.checked && !f.nome.value.trim()) { erro.textContent = "Dê um nome a esta turma (ex.: Turma A) ou desmarque a opção."; erro.hidden = false; f.nome.focus(); return; }
       const discNome = dd.nome;
       // a disciplina passa a constar também nesta instituição
@@ -127,7 +155,7 @@ areaProfessor("turmas", async (ctx, main) => {
         dd.instituicoes = [...new Set([...insts, instituicao])];
         await salvarDisciplina(dd.id, dd, dd).catch((e) => console.error(e));
       }
-      const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, criado_em: t?.criado_em };
+      const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, agenda, criado_em: t?.criado_em };
       try {
         const id = await salvarTurma(t?.id, dados);
         const salva = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
