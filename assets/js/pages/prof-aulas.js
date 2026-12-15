@@ -64,15 +64,16 @@ areaProfessor("aulas", async (ctx, main) => {
             <button class="btn btn-principal" type="button" id="nova-aula">${icone("novo")}Nova aula</button>
           </div></div>
         ${estado.editando ? formAula() : ""}
-        ${aulasDa(d.id).length ? `<section class="cartao"><ul class="tabela-linhas">${aulasDa(d.id).map((a) => `
+        ${aulasDa(d.id).length ? `<section class="cartao"><ul class="tabela-linhas lista-bib">${aulasDa(d.id).map((a) => `
           <li>
-            ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
+            ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
             <div class="tl-principal">
               <p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
               <p class="legenda">${a.board ? `Board · ${esc(a.board.paginas)} ${a.board.paginas === 1 ? "página" : "páginas"}` : "Sem apresentação"}${a.materiais?.length ? ` · ${a.materiais.length} ${a.materiais.length === 1 ? "material" : "materiais"}` : ""}</p>
             </div>
             <div class="tl-acoes">
               ${a.board ? `<a class="btn btn-gelo btn-pequeno" href="board/material.html?id=${encodeURIComponent(a.board.material)}" target="_blank" rel="noopener">${icone("olho")}Abrir Board</a>` : ""}
+              <a class="btn btn-gelo btn-pequeno" href="#programacao" title="Liberar esta aula para uma turma, com data e prazos">${icone("calendario")}Usar na turma</a>
               <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(a.id)}">${icone("lapis")}Editar</button>
               <button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(a.id)}">${icone("lixo")}<span>Apagar</span></button>
             </div>
@@ -321,7 +322,7 @@ areaProfessor("aulas", async (ctx, main) => {
           const boardOk = a.board && p.folha && p.folhaMaterial === a.board.material;
           return `<li class="cartao prog-item${lib ? " liberada" : ""}" data-aula="${esc(a.id)}">
             <div class="aluno-cab">
-              ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
+              ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
               <div class="tl-principal"><p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
                 <p class="legenda">${lib ? `Liberada${p.data ? ` · ${esc(dataCurta(p.data))}` : ""}` : "Oculta para os alunos"}</p></div>
               <label class="interruptor"><input type="checkbox" data-campo="liberada"${lib ? " checked" : ""}><span>${lib ? "Liberada" : "Liberar"}</span></label>

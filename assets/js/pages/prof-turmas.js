@@ -47,8 +47,10 @@ areaProfessor("turmas", async (ctx, main) => {
     for (const x of ctx.turmas) { const k = x.instituicao || "Sem instituição"; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(x); }
     const discDe = (id) => disciplinas.find((d) => d.id === id);
     const conta = (id, campo) => ctx.alunos.filter((a) => a[campo].includes(id)).length;
+    const formAberto = !!t || estado.novaTurma;
     el.innerHTML = `
-      <section class="cartao" aria-labelledby="t-form-turma">
+      ${formAberto ? "" : `<div class="barra-nova"><button class="btn btn-principal" type="button" id="abrir-nova-turma">${icone("novo")}Nova turma</button></div>`}
+      <section class="cartao" aria-labelledby="t-form-turma"${formAberto ? "" : " hidden"}>
         <h2 id="t-form-turma">${t ? "Editar turma" : "Nova turma"}</h2>
         <form class="formulario" id="form-turma" novalidate>
           <div class="campos-2">
@@ -66,7 +68,7 @@ areaProfessor("turmas", async (ctx, main) => {
           <p class="erro" id="erro" role="alert" hidden></p>
           <div class="acoes" style="margin:0">
             <button class="btn btn-principal" type="submit">${t ? "Salvar alterações" : "Criar turma"}</button>
-            ${t ? '<button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button>' : ""}
+            <button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button>
           </div>
         </form>
       </section>
@@ -108,7 +110,8 @@ areaProfessor("turmas", async (ctx, main) => {
     f.outra.addEventListener("input", pintarDisciplinas);
     pintarDisciplinas();
     f.varias.addEventListener("change", () => { el.querySelector("#campo-nome").hidden = !f.varias.checked; if (f.varias.checked) f.nome.focus(); });
-    el.querySelector("#cancelar")?.addEventListener("click", () => { estado.editando = null; desenhar(); });
+    el.querySelector("#cancelar")?.addEventListener("click", () => { estado.editando = null; estado.novaTurma = false; desenhar(); });
+    el.querySelector("#abrir-nova-turma")?.addEventListener("click", () => { estado.novaTurma = true; desenhar(); main.querySelector("[name=instituicao]")?.focus(); });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault(); erro.hidden = true;
       const instituicao = f.instituicao.value === "__outra" ? f.outra.value.trim() : f.instituicao.value;
@@ -128,7 +131,7 @@ areaProfessor("turmas", async (ctx, main) => {
         const id = await salvarTurma(t?.id, dados);
         const salva = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
         if (t) Object.assign(t, salva); else ctx.turmas.push(salva);
-        estado.editando = null; avisar(t ? "Turma atualizada." : "Turma criada."); desenhar();
+        estado.editando = null; estado.novaTurma = false; avisar(t ? "Turma atualizada." : "Turma criada."); desenhar();
       } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar. Tente de novo."; erro.hidden = false; }
     });
     el.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => { estado.editando = b.dataset.editar; desenhar(); main.querySelector("#t-form-turma").scrollIntoView({ behavior: "smooth" }); }));

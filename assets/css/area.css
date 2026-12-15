@@ -595,3 +595,18 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .nb-passo p { color: var(--texto-2); margin-bottom: 12px; }
 
 .aviso-disc { color: #9A5B00 !important; font-weight: 700; }
+
+/* biblioteca: aula sem apresentação com o mesmo tamanho da miniatura do Board */
+.mini-capa-vazia { display: inline-grid; place-content: center; text-align: center; gap: 0; line-height: 1; border: 0;
+  background: linear-gradient(135deg, #0B1F45, #0A5CFF); color: #fff; font-weight: 800; font-size: 22px; letter-spacing: .02em; }
+.mini-capa-vazia small { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; opacity: .8; margin-bottom: 2px; }
+@media (max-width: 640px) { .mini-capa-vazia { font-size: 18px; } }
+.barra-nova { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+
+.lista-bib > li { display: grid !important; grid-template-columns: 88px minmax(160px, 1fr) auto; align-items: center; gap: 12px 16px; }
+.lista-bib .tl-acoes { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 1100px) {
+  .lista-bib > li { grid-template-columns: 88px minmax(0, 1fr); }
+  .lista-bib .tl-acoes { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 640px) { .lista-bib > li { grid-template-columns: 64px minmax(0, 1fr); } }
