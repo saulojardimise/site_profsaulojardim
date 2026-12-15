@@ -132,7 +132,25 @@ if (mat) {
   $("titulo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
   $("nivel").addEventListener("change", salvarMeta);
 
-  // ---------- Boards dos alunos ----------
+  // ---------- Boards das turmas ----------
+  // As turmas e a biblioteca vêm do site: a cópia criada aqui já fica ligada à programação da turma.
+  const site = await import("../../../../assets/js/lib/prof-dados.js");
+  const [turmas, biblioteca, programacao] = await Promise.all([
+    site.listarTurmas().catch(() => []), site.listarBiblioteca().catch(() => []), site.listarProgramacao().catch(() => []),
+  ]);
+  const aulaDoBoard = biblioteca.find((a) => a.board?.material === mat.id);
+  const rotulo = (t) => [t.instituicao, t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ");
+  const desenharTurmas = () => {
+    const ativas = turmas.filter((t) => t.ativa !== false);
+    const daDisc = ativas.filter((t) => aulaDoBoard && t.disciplinaId === aulaDoBoard.disciplinaId);
+    const outras = ativas.filter((t) => !daDisc.includes(t));
+    const temBoard = (t) => folhas.some((f) => f.aluno_nome === `Turma ${rotulo(t)}`.slice(0, 80));
+    const opc = (t) => `<option value="${esc(t.id)}">${esc(rotulo(t))}${temBoard(t) ? " (já tem Board)" : ""}</option>`;
+    $("nova-turma").innerHTML = !ativas.length ? '<option value="">Nenhuma turma ativa: crie em Turmas e alunos</option>'
+      : daDisc.length && outras.length ? `<optgroup label="Desta disciplina">${daDisc.map(opc).join("")}</optgroup><optgroup label="Outras turmas">${outras.map(opc).join("")}</optgroup>`
+      : ativas.map(opc).join("");
+    $("nova-btn").disabled = !ativas.length;
+  };
   let folhas = [];
   const status = (f) => (f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>`
     : f.reabrir || f.preparada ? `<span class="done-pill prep">Preparado</span>` : `<span class="done-pill warn">Em andamento</span>`);
@@ -147,21 +165,27 @@ if (mat) {
           <button class="btn btn-soft mini" type="button" data-link="${esc(f.id)}">${icon("copy")}Link</button>
           <button class="btn btn-soft mini" type="button" data-partilha="${esc(f.id)}">Incorporar</button>
         </span>
-      </div>`).join("") : `<p class="hint">Nenhum ainda. Escreva o nome do aluno e toque em “Criar Board do aluno”.</p>`;
+      </div>`).join("") : `<p class="hint">Nenhum ainda. Escolha a turma e toque em “Criar Board da turma”.</p>`;
+    desenharTurmas();
   }
   await carregarFolhas();
   $("folhas").addEventListener("click", (e) => {
     const l = e.target.closest("[data-link]");
-    if (l) return copiar(linkDaFolha(l.dataset.link), "Link copiado. Mande para o aluno.");
+    if (l) return copiar(linkDaFolha(l.dataset.link), "Link copiado. Mande para a turma.");
     const p = e.target.closest("[data-partilha]");
     if (p) abrirPartilha(folhas.find((f) => f.id === p.dataset.partilha));
   });
   $("f-nova").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const t = turmas.find((x) => x.id === $("nova-turma").value);
+    if (!t) return toast("Escolha a turma.");
     $("nova-btn").disabled = true;
     try {
-      const novo = await criarFolha(mat, $("nova-nome").value.trim());
-      $("nova-nome").value = "";
+      const novo = await criarFolha(mat, `Turma ${rotulo(t)}`.slice(0, 80));
+      if (aulaDoBoard) { // liga à programação da turma (botão Apresentar em Aulas e materiais)
+        const atual = programacao.find((p) => p.turma === t.id && p.aula === aulaDoBoard.id) || { turma: t.id, aula: aulaDoBoard.id, status: "oculta", prazos: {} };
+        await site.salvarProgramacao({ ...atual, disciplinaId: t.disciplinaId || aulaDoBoard.disciplinaId, folha: novo, folhaMaterial: mat.id }).catch((e) => console.error(e));
+      }
       await carregarFolhas();
       abrirPartilha(folhas.find((f) => f.id === novo) || { id: novo, titulo: mat.titulo });
     } catch (err) { toast(friendlyError(err)); }

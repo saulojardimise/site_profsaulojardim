@@ -34,11 +34,11 @@
   </div>
 
   <section class="panel" id="sec-folhas" aria-labelledby="t-folhas">
-    <h2 class="section-title" id="t-folhas">Boards dos alunos</h2>
-    <p class="hint">Cada aluno (ou turma) ganha uma cópia em branco deste Board. O original abaixo fica sempre em branco.</p>
+    <h2 class="section-title" id="t-folhas">Boards das turmas</h2>
+    <p class="hint">Cada turma ganha uma cópia em branco deste Board, já ligada à programação da turma. O original abaixo fica sempre em branco.</p>
     <form class="nova-folha" id="f-nova" novalidate>
-      <input class="input" id="nova-nome" maxlength="80" placeholder="Nome do aluno ou da turma" aria-label="Nome do aluno ou da turma" autocomplete="off">
-      <button class="btn btn-primary" type="submit" id="nova-btn"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Criar Board do aluno</button>
+      <select class="input" id="nova-turma" aria-label="Turma"><option value="">Carregando turmas…</option></select>
+      <button class="btn btn-primary" type="submit" id="nova-btn"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Criar Board da turma</button>
     </form>
     <div class="folha-lista" id="folhas"></div>
   </section>
@@ -85,7 +85,7 @@
         <button type="button" class="seg-btn" data-ajtipo="link" aria-pressed="false">Link</button>
       </div>
       <p class="hint" id="aj-dica-campo">Arraste no vazio para criar um campo · arraste o campo para mover · puxe o canto para mudar o tamanho · × apaga. Campo alto vira caixa de texto de várias linhas. Tudo é salvo sozinho.</p>
-      <p class="hint" id="aj-dica-link" hidden>Arraste no vazio para criar o botão do link (vídeo, site, música…) · clique num link para trocar o endereço · arraste para mover · × apaga. Vale para todas as cópias dos alunos.</p>
+      <p class="hint" id="aj-dica-link" hidden>Arraste no vazio para criar o botão do link (vídeo, site, música…) · clique num link para trocar o endereço · arraste para mover · × apaga. Vale para todas as cópias das turmas.</p>
     </div>
   </div>
 
@@ -94,7 +94,7 @@
 
   <section class="danger-zone mat-danger">
     <div class="danger-row">
-      <div><b>Excluir Board</b><small>Apaga as páginas, os campos e todos os Boards dos alunos feitos com ele.</small></div>
+      <div><b>Excluir Board</b><small>Apaga as páginas, os campos e todos os Boards das turmas feitos com ele.</small></div>
       <button class="btn danger-solid" type="button" id="btn-del"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg>Excluir</button>
     </div>
   </section>
