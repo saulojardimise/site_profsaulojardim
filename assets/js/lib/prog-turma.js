@@ -29,21 +29,20 @@ export function montarProgramacao(el, op) {
       const lib = p.status === "liberada";
       const boardOk = a.board && p.folha && p.folhaMaterial === a.board.material;
       return `<li class="cartao prog-item${lib ? " liberada" : ""}" data-aula="${esc(a.id)}">
-        <div class="aluno-cab">
-          ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
-          <div class="tl-principal"><p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
-            <p class="legenda">${lib ? "Liberada: a turma vê a aula e todos os materiais" : "Oculta para os alunos"}${(a.materiais || []).length ? ` · ${a.materiais.length} ${a.materiais.length === 1 ? "material" : "materiais"}` : ""}</p></div>
-          <label class="interruptor"><input type="checkbox" data-campo="liberada"${lib ? " checked" : ""}><span>${lib ? "Liberada" : "Liberar"}</span></label>
+        ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
+        <div class="prog-corpo">
+          <p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
+          <p class="legenda">${lib ? "Liberada: a turma vê a aula e todos os materiais" : "Oculta para os alunos"}${(a.materiais || []).length ? ` · ${a.materiais.length} ${a.materiais.length === 1 ? "material" : "materiais"}` : ""}${a.board ? "" : " · sem Board"}</p>
+          <div class="prog-botoes">
+            ${a.board ? (boardOk
+              ? `<a class="btn btn-principal btn-pequeno" href="${esc(linkFolha(p.folha))}" target="_blank" rel="noopener">${icone("play")}Apresentar</a>`
+              : `<button class="btn btn-principal btn-pequeno" type="button" data-preparar>${icone("play")}${p.folha ? "Atualizar Board da turma" : "Preparar Board da turma"}</button>`) : ""}
+            <a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}&t=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${icone("olho")}Ver como aluno</a>
+            ${op.aoEditar ? `<button class="btn btn-gelo btn-pequeno" type="button" data-editar-aula>${icone("lapis")}Editar aula</button>` : ""}
+            <span class="legenda salvo" aria-live="polite"></span>
+          </div>
         </div>
-        <div class="tl-acoes">
-          ${a.board ? (boardOk
-            ? `<a class="btn btn-principal btn-pequeno" href="${esc(linkFolha(p.folha))}" target="_blank" rel="noopener">${icone("play")}Apresentar</a>`
-            : `<button class="btn btn-principal btn-pequeno" type="button" data-preparar>${icone("play")}${p.folha ? "Atualizar Board da turma" : "Preparar Board da turma"}</button>`)
-            : '<span class="legenda">Sem Board</span>'}
-          <a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}&t=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${icone("olho")}Ver como aluno</a>
-          ${op.aoEditar ? `<button class="btn btn-gelo btn-pequeno" type="button" data-editar-aula>${icone("lapis")}Editar aula</button>` : ""}
-          <span class="legenda salvo" aria-live="polite"></span>
-        </div>
+        <label class="interruptor"><input type="checkbox" data-campo="liberada"${lib ? " checked" : ""}><span>${lib ? "Liberada" : "Liberar"}</span></label>
       </li>`;
     }).join("")}</ul>` : '<section class="cartao"><p class="vazio">Esta disciplina ainda não tem aulas.</p></section>'}`;
 
