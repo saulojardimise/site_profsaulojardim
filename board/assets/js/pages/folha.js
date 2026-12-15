@@ -4,7 +4,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -95,8 +95,11 @@ if (p) {
     let gravando = 0;
     const sync = (t) => { $("sync").textContent = t; };
 
+    // grava em intervalos fixos enquanto houver mudança (não espera a pessoa parar de digitar):
+    // ~3 gravações por segundo por página, no máximo; o estado é lido na hora de gravar
+    const INTERVALO = 300;
     function gravar(n) {
-      clearTimeout(timers[n]);
+      if (timers[n]) return; // já tem gravação marcada: ela leva tudo o que mudar até lá
       timers[n] = setTimeout(async () => {
         delete timers[n];
         const atual = porPagina(lousa.getEstado(), paginas)[n];
@@ -107,7 +110,7 @@ if (p) {
         try { await salvarPagina(folha.id, n, antes, atual); sync("Salvo"); avisarSite("salvo", { folha: folha.id, pagina: n }); }
         catch (err) { servidor[n] = antes; sync("Não salvou"); toast(friendlyError(err)); }
         finally { gravando--; }
-      }, 350);
+      }, INTERVALO);
     }
 
     lousa = montarLousa($("paginas"), paginas, {
@@ -140,12 +143,14 @@ if (p) {
     // o que chega do outro lado (professora ↔ aluno)
     const visivel = new Set(paginas.map((x) => x.n));
     await ouvirImagens(folha.id, (lista) => lousa.setImagens(lista.filter((x) => visivel.has(x.n))));
-    await ouvirEstado(folha.id, (n, pg) => {
-      if (!visivel.has(n)) return;                 // página ainda não liberada para o aluno
-      if (timers[n]) return;                       // temos mudança nossa a caminho: ela vai junto
+    await ouvirEstado(folha.id, (n, remoto) => {
+      if (!visivel.has(n)) return;                 // página ainda não liberada para a turma
+      // nada se perde: junta o que chegou com o que eu mudei e ainda não foi (ou está a caminho)
       const local = porPagina(lousa.getEstado(), paginas)[n];
-      servidor[n] = pg;
-      if (!iguais(local, pg)) lousa.setPagina(n, daPagina(n, pg));
+      const junto = mesclar(servidor[n] || vazia(), local, remoto);
+      servidor[n] = remoto;
+      if (!iguais(local, junto)) lousa.setPagina(n, daPagina(n, junto));
+      if (!iguais(junto, remoto)) gravar(n);       // a minha parte ainda não está no servidor
     });
 
     // concluída / reaberta

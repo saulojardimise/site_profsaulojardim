@@ -75,6 +75,23 @@ const canon = (v) => (v && typeof v === "object" && !Array.isArray(v)
   : JSON.stringify(v ?? null));
 const norm = (p) => ({ campos: p?.campos || {}, cores: p?.cores || {}, tams: p?.tams || {}, textos: p?.textos || {}, tracos: p?.tracos || {}, selos: p?.selos || {} });
 export const iguais = (a, b) => canon(norm(a)) === canon(norm(b));
+/**
+ * Junção em 3 vias de uma página: base = última versão do servidor que eu conhecia,
+ * local = o que está na minha tela, remoto = o que acabou de chegar.
+ * Começa com o remoto; o que EU mudei em relação à base vale o meu (e o que apaguei, apaga).
+ */
+export function mesclar(base, local, remoto) {
+  const b = norm(base), l = norm(local), r = norm(remoto), out = {};
+  for (const k of ["campos", "cores", "tams", "textos", "tracos", "selos"]) {
+    const junto = { ...r[k] };
+    for (const chave of new Set([...Object.keys(b[k]), ...Object.keys(l[k])])) {
+      if (canon(l[k][chave]) === canon(b[k][chave])) continue; // não mexi nessa chave
+      if (chave in l[k]) junto[chave] = l[k][chave]; else delete junto[chave];
+    }
+    out[k] = junto;
+  }
+  return out;
+}
 
 // ---------- Criar / listar ----------
 /**
@@ -141,7 +158,7 @@ export async function ouvirEstado(id, aoMudar) {
   const { fs, F } = await fb();
   return F.onSnapshot(F.collection(fs, "folhas", id, "estado"), (snap) => {
     snap.docs.forEach((d) => {
-      if (d.metadata?.hasPendingWrites) return; // é a nossa própria escrita a caminho
+      // também as versões com escrita nossa pendente: elas já trazem a mudança do outro
       const pg = d.data();
       aoMudar(pg.n, { campos: pg.campos || {}, cores: pg.cores || {}, tams: pg.tams || {}, textos: pg.textos || {}, tracos: pg.tracos || {}, selos: pg.selos || {} });
     });

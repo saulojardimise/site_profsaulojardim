@@ -147,8 +147,8 @@ if (mat) {
     const temBoard = (t) => folhas.some((f) => f.aluno_nome === `Turma ${rotulo(t)}`.slice(0, 80));
     const opc = (t) => `<option value="${esc(t.id)}">${esc(rotulo(t))}${temBoard(t) ? " (já tem Board)" : ""}</option>`;
     $("nova-turma").innerHTML = !ativas.length ? '<option value="">Nenhuma turma ativa: crie em Turmas e alunos</option>'
-      : daDisc.length && outras.length ? `<optgroup label="Desta disciplina">${daDisc.map(opc).join("")}</optgroup><optgroup label="Outras turmas">${outras.map(opc).join("")}</optgroup>`
-      : ativas.map(opc).join("");
+      : '<option value="" selected disabled>Escolha a turma…</option>' + (daDisc.length && outras.length ? `<optgroup label="Desta disciplina">${daDisc.map(opc).join("")}</optgroup><optgroup label="Outras turmas">${outras.map(opc).join("")}</optgroup>`
+      : ativas.map(opc).join(""));
     $("nova-btn").disabled = !ativas.length;
   };
   let folhas = [];
@@ -178,7 +178,7 @@ if (mat) {
   $("f-nova").addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = turmas.find((x) => x.id === $("nova-turma").value);
-    if (!t) return toast("Escolha a turma.");
+    if (!t) { toast("Escolha a turma antes de criar o Board."); $("nova-turma").focus(); return; }
     $("nova-btn").disabled = true;
     try {
       const novo = await criarFolha(mat, `Turma ${rotulo(t)}`.slice(0, 80));

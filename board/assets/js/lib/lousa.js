@@ -615,7 +615,14 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           const t = estado.textos.find((x) => x.id === foco.dataset.t);
           if (t) t.t = foco.textContent; else estado.textos.push({ id: foco.dataset.t, n, x: parseFloat(foco.style.left) / 100, y: parseFloat(foco.style.top) / 100, t: foco.textContent, s: Number(foco.style.getPropertyValue("--s")) || 1, ...(foco.style.color ? { c: rgbHex(foco.style.color) } : {}) });
         }
-        sel = foco.dataset.c ? [foco.selectionStart, foco.selectionEnd] : null;
+        if (foco.dataset.c) sel = [foco.selectionStart, foco.selectionEnd];
+        else { // posição do cursor no texto livre, contada em caracteres
+          const g = getSelection();
+          if (g.rangeCount && foco.contains(g.anchorNode)) {
+            const conta = (no, off) => { const r = document.createRange(); r.selectNodeContents(foco); r.setEnd(no, off); return r.toString().length; };
+            sel = [conta(g.anchorNode, g.anchorOffset), conta(g.focusNode, g.focusOffset)];
+          }
+        }
       }
       pintarPagina(n);
       if (riscando && riscando.n === n) st.querySelector(".lousa-ink").appendChild(riscando.path);
@@ -623,8 +630,20 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
         const novo = st.querySelector(foco.dataset.c ? `.campo[data-c="${foco.dataset.c}"]` : `.texto-livre[data-t="${foco.dataset.t}"]`);
         if (novo) {
           novo.focus({ preventScroll: true });
-          if (sel) try { novo.setSelectionRange(sel[0], sel[1]); } catch {}
-          else { const r = document.createRange(); r.selectNodeContents(novo); r.collapse(false); const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); }
+          if (sel && foco.dataset.c) try { novo.setSelectionRange(sel[0], sel[1]); } catch {}
+          else {
+            // volta o cursor ao mesmo caractere (ou ao fim, se não der)
+            const acha = (alvo) => {
+              const w = document.createTreeWalker(novo, NodeFilter.SHOW_TEXT);
+              let resto = alvo, no;
+              while ((no = w.nextNode())) { if (resto <= no.length) return [no, resto]; resto -= no.length; }
+              return null;
+            };
+            const r = document.createRange();
+            const a = sel && acha(sel[0]), z = sel && acha(sel[1]);
+            if (a && z) { r.setStart(a[0], a[1]); r.setEnd(z[0], z[1]); } else { r.selectNodeContents(novo); r.collapse(false); }
+            const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r);
+          }
         }
       }
     },
