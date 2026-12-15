@@ -35,9 +35,10 @@
 
   <section class="panel" id="sec-folhas" aria-labelledby="t-folhas">
     <h2 class="section-title" id="t-folhas">Boards das turmas</h2>
-    <p class="hint">Cada turma ganha uma cópia em branco deste Board, já ligada à programação da turma. O original abaixo fica sempre em branco.</p>
+    <p class="hint">Faça uma cópia deste Board para uma turma e escolha em qual aula da disciplina ela fica. Só os alunos aprovados nessa turma abrem essa cópia. O original abaixo fica sempre em branco.</p>
     <form class="nova-folha" id="f-nova" novalidate>
       <select class="input" id="nova-turma" aria-label="Turma"><option value="">Carregando turmas…</option></select>
+      <select class="input" id="nova-aula" aria-label="Aula" disabled><option value="">Escolha antes a turma</option></select>
       <button class="btn btn-primary" type="submit" id="nova-btn"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Criar Board da turma</button>
     </form>
     <div class="folha-lista" id="folhas"></div>

@@ -27,7 +27,7 @@ const demoSave = (l) => store.set(KEY, JSON.stringify(l));
 const daBase = (d) => {
   const a = d.data();
   return { id: d.id, dono: a.dono || "", material: a.material, titulo: a.titulo || "Board", capa: a.capa || "",
-    aluno_nome: a.aluno_nome || "", sessoes: Array.isArray(a.sessoes) ? a.sessoes : [],
+    aluno_nome: a.aluno_nome || "", turma: a.turma || "", sessoes: Array.isArray(a.sessoes) ? a.sessoes : [],
     concluida: !!a.concluida, liberado_ate: a.liberado_ate ?? null, preparada: !!a.preparada, reabrir: !!a.reabrir,
     iniciado_em: iso(a.iniciado_em) || "", criado_em: iso(a.criado_em) || "", atualizado_em: iso(a.atualizado_em) || "" };
 };
@@ -98,8 +98,9 @@ export function mesclar(base, local, remoto) {
  * Cria uma folha em branco do material. Nasce "preparada": quem abrir o link
  * vê um aviso de espera até o professor tocar em "Iniciar aula".
  */
-export async function criarFolha(material, alunoNome = "") {
+export async function criarFolha(material, alunoNome = "", turma = "") {
   const base = { material: material.id, titulo: material.titulo, capa: material.capa || "", aluno_nome: String(alunoNome).slice(0, 80),
+    ...(turma ? { turma: String(turma).slice(0, 80) } : {}),
     sessoes: [], concluida: false, preparada: true, reabrir: false, liberado_ate: null };
   if (DEMO) {
     const l = demoList();

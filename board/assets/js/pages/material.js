@@ -3,7 +3,6 @@ import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial } fr
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, ligarTamanho } from "../lib/lousa.js";
 import { criarFolha, folhasDoMaterial, excluirFolhasDoMaterial } from "../lib/folhas-api.js";
-import { abrirPartilha, linkDaFolha } from "../lib/partilha.js";
 
 setTitle("Board");
 registerSW();
@@ -140,62 +139,75 @@ if (mat) {
   ]);
   const aulaDoBoard = biblioteca.find((a) => a.board?.material === mat.id);
   const rotulo = (t) => [t.instituicao, t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ");
-  // só as turmas da disciplina desta aula (a turma antiga sem disciplina ligada entra pelo nome)
   const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  const daDisciplina = (t) => aulaDoBoard && (t.disciplinaId ? t.disciplinaId === aulaDoBoard.disciplinaId : norm(t.disciplina) === norm(aulaDoBoard.disciplina));
+  // disciplina da turma (a turma antiga sem disciplina ligada entra pelo nome)
+  const discDaTurma = (t) => t.disciplinaId || biblioteca.find((a) => norm(a.disciplina) === norm(t.disciplina))?.disciplinaId || "";
+  // turmas: as da disciplina deste Board (ou todas, se o Board ainda não está numa aula da biblioteca)
+  const turmasOk = () => turmas.filter((t) => t.ativa !== false && (!aulaDoBoard || discDaTurma(t) === aulaDoBoard.disciplinaId));
+  const aulasDa = (t) => biblioteca.filter((a) => a.disciplinaId === discDaTurma(t)).sort((x, y) => (x.numero ?? 0) - (y.numero ?? 0));
+  const progDe = (turma, aula) => programacao.find((p) => p.turma === turma && p.aula === aula);
   const desenharTurmas = () => {
-    const lista = turmas.filter((t) => t.ativa !== false && daDisciplina(t));
-    const temBoard = (t) => folhas.some((f) => f.aluno_nome === `Turma ${rotulo(t)}`.slice(0, 80));
-    const opc = (t) => `<option value="${esc(t.id)}">${esc(rotulo(t))}${temBoard(t) ? " (já tem Board)" : ""}</option>`;
-    $("nova-turma").innerHTML = !aulaDoBoard ? '<option value="">Este Board não está numa aula da biblioteca</option>'
-      : !lista.length ? `<option value="">Nenhuma turma ativa de ${esc(aulaDoBoard.disciplina || "esta disciplina")}: crie em Turmas e alunos</option>`
-      : '<option value="" selected disabled>Escolha a turma…</option>' + lista.map(opc).join("");
+    const lista = turmasOk();
+    $("nova-turma").innerHTML = !lista.length ? `<option value="">Nenhuma turma ativa${aulaDoBoard ? ` de ${esc(aulaDoBoard.disciplina || "esta disciplina")}` : ""}: crie em Turmas e alunos</option>`
+      : '<option value="" selected disabled>Escolha a turma…</option>' + lista.map((t) => `<option value="${esc(t.id)}">${esc(rotulo(t))}</option>`).join("");
     $("nova-turma").value = "";
-    $("nova-btn").disabled = !lista.length;
+    desenharAulas();
   };
+  const desenharAulas = () => {
+    const t = turmas.find((x) => x.id === $("nova-turma").value);
+    const sel = $("nova-aula");
+    if (!t) { sel.innerHTML = '<option value="">Escolha antes a turma</option>'; sel.disabled = true; $("nova-btn").disabled = true; return; }
+    const lista = aulasDa(t);
+    sel.innerHTML = !lista.length ? '<option value="">Esta disciplina ainda não tem aulas na biblioteca</option>'
+      : '<option value="" selected disabled>Em qual aula?</option>' + lista.map((a) => `<option value="${esc(a.id)}">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}${progDe(t.id, a.id)?.folha ? " (já tem Board)" : ""}</option>`).join("");
+    sel.value = ""; sel.disabled = !lista.length; $("nova-btn").disabled = !lista.length;
+  };
+  $("nova-turma").addEventListener("change", desenharAulas);
+
   let folhas = [];
   const status = (f) => (f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>`
     : f.reabrir || f.preparada ? `<span class="done-pill prep">Preparado</span>` : `<span class="done-pill warn">Em andamento</span>`);
+  // onde cada cópia está: turma e aula (pela programação)
+  const ondeEsta = (f) => {
+    const p = programacao.find((x) => x.folha === f.id);
+    const a = p && biblioteca.find((x) => x.id === p.aula);
+    return a ? `Aula ${a.numero ?? ""} · ${a.titulo}` : "Ainda não está em nenhuma aula";
+  };
   async function carregarFolhas() {
     try { folhas = await folhasDoMaterial(mat.id); } catch (err) { folhas = []; toast(friendlyError(err)); }
     $("folhas").innerHTML = folhas.length ? folhas.map((f) => `
       <div class="folha-row">
-        <span class="nome"><b>${esc(f.aluno_nome || "Sem nome")}</b><small>Criado em ${dataBr(f.criado_em)}${f.sessoes.length ? ` · ${f.sessoes.length} aula(s)` : ""}</small></span>
+        <span class="nome"><b>${esc(f.aluno_nome || "Sem nome")}</b><small>${esc(ondeEsta(f))} · criado em ${dataBr(f.criado_em)}${f.sessoes.length ? ` · ${f.sessoes.length} aula(s)` : ""}</small></span>
         ${status(f)}
         <span class="acoes">
           <a class="btn btn-primary mini" href="f.html?id=${encodeURIComponent(f.id)}">Abrir</a>
-          <button class="btn btn-soft mini" type="button" data-link="${esc(f.id)}">${icon("copy")}Link</button>
-          <button class="btn btn-soft mini" type="button" data-partilha="${esc(f.id)}">Incorporar</button>
         </span>
-      </div>`).join("") : `<p class="hint">Nenhum ainda. Escolha a turma e toque em “Criar Board da turma”.</p>`;
+      </div>`).join("") : `<p class="hint">Nenhum ainda. Escolha a turma e a aula e toque em “Criar Board da turma”.</p>`;
     desenharTurmas();
   }
   await carregarFolhas();
-  $("folhas").addEventListener("click", (e) => {
-    const l = e.target.closest("[data-link]");
-    if (l) return copiar(linkDaFolha(l.dataset.link), "Link copiado. Mande para a turma.");
-    const p = e.target.closest("[data-partilha]");
-    if (p) abrirPartilha(folhas.find((f) => f.id === p.dataset.partilha));
-  });
   $("f-nova").addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = turmas.find((x) => x.id === $("nova-turma").value);
-    if (!t) { toast("Escolha a turma antes de criar o Board."); $("nova-turma").focus(); return; }
+    if (!t) { toast("Escolha a turma."); $("nova-turma").focus(); return; }
+    const aula = biblioteca.find((x) => x.id === $("nova-aula").value);
+    if (!aula) { toast("Escolha em qual aula o Board vai ficar."); $("nova-aula").focus(); return; }
+    const ant = progDe(t.id, aula.id);
+    if (ant?.folha && !confirm(`A Aula ${aula.numero ?? ""} desta turma já tem um Board. Trocar por esta nova cópia? (a cópia antiga continua na lista)`)) return;
     $("nova-btn").disabled = true;
     try {
-      const novo = await criarFolha(mat, `Turma ${rotulo(t)}`.slice(0, 80));
-      if (aulaDoBoard) { // liga à programação da turma (botão Apresentar em Aulas e materiais)
-        const atual = programacao.find((p) => p.turma === t.id && p.aula === aulaDoBoard.id) || { turma: t.id, aula: aulaDoBoard.id, status: "oculta", prazos: {} };
-        await site.salvarProgramacao({ ...atual, disciplinaId: t.disciplinaId || aulaDoBoard.disciplinaId, folha: novo, folhaMaterial: mat.id }).catch((e) => console.error(e));
-      }
+      const novo = await criarFolha(mat, `Turma ${rotulo(t)}`.slice(0, 80), t.id);
+      const prog = { ...(ant || { turma: t.id, aula: aula.id, status: "oculta", prazos: {} }), disciplinaId: discDaTurma(t) || aula.disciplinaId, folha: novo, folhaMaterial: mat.id };
+      await site.salvarProgramacao(prog);
+      const i = programacao.indexOf(ant); if (i >= 0) programacao[i] = prog; else programacao.push(prog);
       await carregarFolhas();
-      abrirPartilha(folhas.find((f) => f.id === novo) || { id: novo, titulo: mat.titulo });
+      toast(`Board criado para a turma, na Aula ${aula.numero ?? ""} · ${aula.titulo}. Para liberar, use a Programação da turma.`);
     } catch (err) { toast(friendlyError(err)); }
     finally { $("nova-btn").disabled = false; }
   });
 
   $("btn-del").addEventListener("click", async () => {
-    const extra = folhas.length ? ` Os ${folhas.length} Board(s) dos alunos feitos com ele também serão apagados.` : "";
+    const extra = folhas.length ? ` Os ${folhas.length} Board(s) das turmas feitos com ele também serão apagados.` : "";
     if (!confirm(`Excluir o Board “${mat.titulo}”?${extra} Isso não pode ser desfeito.`)) return;
     try { if (folhas.length) await excluirFolhasDoMaterial(mat.id); await excluirMaterial(mat.id); toast("Board excluído."); setTimeout(() => location.replace("../prof-aulas.html"), 600); }
     catch (err) { toast(friendlyError(err)); }

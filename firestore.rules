@@ -261,11 +261,13 @@ service cloud.firestore {
     match /folhas/{id} {
       function folha() { return get(/databases/$(database)/documents/folhas/$(id)).data; }
       function aberta() { return folha().concluida == false && folha().preparada == false; }
+      // só o professor e os alunos aprovados na turma do Board (Board sem turma: só o professor)
+      function daTurma() { return professor() || (('turma' in folha()) && aprovadoEm(folha().turma)); }
 
-      allow get: if logado();
+      allow get: if professor() || (('turma' in resource.data) && aprovadoEm(resource.data.turma));
       allow list: if professor();
       allow create: if professor()
-        && request.resource.data.keys().hasOnly(['dono', 'material', 'titulo', 'capa', 'aluno_nome', 'sessoes', 'concluida', 'preparada', 'reabrir', 'liberado_ate', 'iniciado_em', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['dono', 'material', 'titulo', 'capa', 'aluno_nome', 'turma', 'sessoes', 'concluida', 'preparada', 'reabrir', 'liberado_ate', 'iniciado_em', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.aluno_nome, 80) && texto(request.resource.data.titulo, 160);
       allow update: if professor()
         && soMudou(['titulo', 'capa', 'aluno_nome', 'sessoes', 'concluida', 'preparada', 'reabrir', 'liberado_ate', 'iniciado_em', 'atualizado_em'])
@@ -275,8 +277,8 @@ service cloud.firestore {
 
       // o que foi escrito e riscado, por página
       match /estado/{pagina} {
-        allow read: if logado();
-        allow create, update: if (professor() || (logado() && aberta()))
+        allow read: if daTurma();
+        allow create, update: if (professor() || (daTurma() && aberta()))
           && request.resource.data.keys().hasOnly(['n', 'campos', 'cores', 'tams', 'textos', 'tracos', 'selos'])
           && request.resource.data.get('campos', {}).size() <= 400
           && request.resource.data.get('textos', {}).size() <= 400
@@ -287,7 +289,7 @@ service cloud.firestore {
 
       // imagens coladas pelo professor
       match /imagens/{im} {
-        allow read: if logado();
+        allow read: if daTurma();
         allow create, update: if professor()
           && request.resource.data.keys().hasOnly(['n', 'x', 'y', 'w', 'ar', 'src'])
           && texto(request.resource.data.src, 900000);
@@ -297,8 +299,8 @@ service cloud.firestore {
       // presenca/aluno: em que página a turma está (o professor vê em tempo real)
       // presenca/professor: em que página o professor está; durante a aula a turma acompanha
       match /presenca/{quem} {
-        allow read: if logado();
-        allow create, update: if (quem == 'aluno' && logado()
+        allow read: if daTurma();
+        allow create, update: if (quem == 'aluno' && daTurma()
             && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'em']))
           || (quem == 'professor' && professor()
             && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'guiar', 'em'])

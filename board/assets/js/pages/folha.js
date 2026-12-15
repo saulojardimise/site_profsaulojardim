@@ -79,7 +79,7 @@ if (p) {
     $("titulo").textContent = mat.titulo;
     setTitle(mat.titulo);
     $("info").textContent = prof ? `${quem}${folha.sessoes.length ? ` · ${folha.sessoes.length} aula(s), a última em ${dataBr(folha.sessoes[folha.sessoes.length - 1])}` : ""}` : quem;
-    $("btn-partilha").hidden = !prof;
+    $("btn-partilha").hidden = true; // o acesso é pela página da aula, só para os alunos da turma
     $("btn-partilha").addEventListener("click", () => abrirPartilha(folha));
     $("status-box").hidden = false;
     $("bar").hidden = false;

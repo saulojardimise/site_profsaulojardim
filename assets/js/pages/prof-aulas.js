@@ -375,7 +375,7 @@ areaProfessor("aulas", async (ctx, main) => {
         try {
           const F = await boardFolhas();
           const nome = [t.instituicao, t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ");
-          const folha = await F.criarFolha({ id: a.board.material, titulo: a.board.titulo || a.titulo, capa: a.board.capa }, `Turma ${nome}`.slice(0, 80));
+          const folha = await F.criarFolha({ id: a.board.material, titulo: a.board.titulo || a.titulo, capa: a.board.capa }, `Turma ${nome}`.slice(0, 80), t.id);
           await gravarProg(a, { folha, folhaMaterial: a.board.material });
           avisar("Board da turma pronto. Use Apresentar na aula."); desenhar();
         } catch (e) { console.error(e); info.textContent = "Não foi possível preparar o Board"; b.disabled = false; }
