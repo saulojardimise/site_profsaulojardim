@@ -4,7 +4,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, registrarFrequencia, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -253,6 +253,13 @@ if (p) {
       pintarBotao();
       avisarProfessor(true);
     } else {
+      // frequência: o aluno está com o Board da turma aberto durante a aula
+      let presente = false;
+      const marcarFrequencia = () => {
+        if (presente || !emAula() || !folha.turma || !p?.id) return;
+        presente = true;
+        registrarFrequencia(folha, p).catch((e) => { presente = false; console.warn("frequência", e); });
+      };
       let guia = null, seguindo = false, paginaGuia = null;
       const faixa = $("faixa-guia");
       const avaliar = () => {
@@ -282,7 +289,8 @@ if (p) {
       };
       await ouvirProfessor(folha.id, (x) => { guia = x; avaliar(); });
       setInterval(avaliar, 10000);               // libera a turma se o professor sumir
-      aoMudarEstado = avaliar;                    // iniciou / concluiu
+      aoMudarEstado = () => { avaliar(); marcarFrequencia(); }; // iniciou / concluiu
+      marcarFrequencia();
     }
 
     // ---------- onde o aluno está ----------

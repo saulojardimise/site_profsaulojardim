@@ -78,12 +78,13 @@ areaProfessor("turmas", async (ctx, main) => {
           <ul class="tabela-linhas">${ts.map((x) => `
             <li>
               <div class="tl-principal">
-                <p class="ativ-titulo">${esc(x.disciplina)}</p>
+                <p class="ativ-titulo"><a class="turma-link" href="prof-turma.html?id=${encodeURIComponent(x.id)}">${esc(x.disciplina)}</a></p>
                 ${x.disciplinaId && discDe(x.disciplinaId) ? "" : '<p class="legenda aviso-disc">⚠ Sem disciplina da biblioteca: toque em Editar e escolha a disciplina.</p>'}
                 <p class="legenda">${esc([x.nome, x.semestre].filter(Boolean).join(" · ") || "Turma única")} · ${conta(x.id, "aprovadas")} ${conta(x.id, "aprovadas") === 1 ? "aluno" : "alunos"}${conta(x.id, "pendentes") ? ` · ${conta(x.id, "pendentes")} aguardando` : ""}</p>
               </div>
               <span class="selo ${x.ativa === false ? "selo-cinza" : "selo-ok"}">${x.ativa === false ? "Encerrada" : "Aberta"}</span>
               <div class="tl-acoes">
+                <a class="btn btn-principal btn-pequeno" href="prof-turma.html?id=${encodeURIComponent(x.id)}">Abrir turma</a>
                 <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(x.id)}">${icone("lapis")}Editar</button>
                 <button class="btn btn-gelo btn-pequeno" type="button" data-abrir="${esc(x.id)}">${x.ativa === false ? "Reabrir" : "Encerrar"}</button>
                 ${conta(x.id, "aprovadas") + conta(x.id, "pendentes") === 0 ? `<button class="btn btn-perigo btn-pequeno" type="button" data-apagar="${esc(x.id)}">${icone("lixo")}<span>Apagar</span></button>` : ""}

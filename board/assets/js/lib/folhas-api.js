@@ -219,6 +219,18 @@ export async function ouvirPresenca(id, aoMudar) {
   });
 }
 
+// ---------- Frequência: aluno abriu o Board da turma durante a aula ----------
+// frequencia/<folha>__<uid> (fica no site: o professor vê na página da turma)
+export async function registrarFrequencia(folha, user) {
+  if (DEMO || !folha.turma) return;
+  const { fs, F } = await fb();
+  const ref = F.doc(fs, "frequencia", `${folha.id}__${user.id}`);
+  const agora = new Date().toISOString();
+  const s = await F.getDoc(ref).catch(() => null);
+  await F.setDoc(ref, { folha: folha.id, turma: folha.turma, aluno: user.id, nome: String(user.nome || "").slice(0, 120),
+    primeira: s?.exists() ? s.data().primeira : agora, ultima: agora });
+}
+
 // ---------- Onde o professor está (a turma acompanha durante a aula) ----------
 // folhas/<id>/presenca/professor: { pagina, ativo, guiar, em }
 /** Professor: avisa a página em que está, se está com o Board aberto e se a turma deve segui-lo. */

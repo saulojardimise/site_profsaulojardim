@@ -53,6 +53,14 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, *
 - **Turma segue o professor:** durante a aula (depois de "Iniciar aula" e antes de "Concluir"), com o professor com o Board aberto, a turma vê só a página em que ele está e acompanha sozinha; continua escrevendo, mas não troca de página. O botão "🔒 Turma segue você / 🔓 Turma navega livre" alterna. Se o professor fechar o Board ou ficar mais de 1 minuto fora, a turma é liberada. Isso só esconde as páginas na tela: para proteger o gabarito depois da aula, use "A turma vê até a página N" ao concluir.
 - O Board é o do repositório `saulojardimise/board`, copiado em `board/` e ligado ao Firebase do site (sem login anônimo: o aluno entra com o e-mail institucional).
 
+**Página da turma** (Turmas e alunos → Abrir turma), em quatro abas:
+- **Aulas:** as aulas da disciplina para esta turma (liberar, data, horário, prazos, Board da turma). "Nova aula" cria a aula na biblioteca da disciplina (com Board já enviado, PDF novo, notebook .ipynb, links) e já a coloca na turma. **Cronograma automático:** dias da semana + horário + primeira data preenchem as datas em sequência.
+- **Alunos:** matriculados (matrícula, curso, e-mail, WhatsApp), presença, aulas vistas, atividades feitas e média; pedidos de acesso desta turma para aprovar ou recusar.
+- **Presença:** conta quando o aluno abre o Board da turma durante a aula (entre "Iniciar aula" e "Concluir"). Fica em `frequencia/<board>__<aluno>`.
+- **Atividades e notas:** atividades com prazo, quantos entregaram, o que falta corrigir e o quadro de notas.
+- **Avisos:** publica e mostra os avisos desta turma.
+- **Exportar planilha:** CSV com alunos, presença, aulas vistas, atividades e notas.
+
 **Banco de questões → Importar JSON:** cole o JSON ou escolha um arquivo. Aceita uma lista ou `{ "questoes": [ … ] }`. Campos: `enunciado`, `alternativas` (lista ou `{ "A": …, "B": … }`, até 5), `correta` (letra A–E, número a partir de 0 ou o texto da alternativa), `resolucao`, `disciplina`, `tema`, `dificuldade` (facil, media, dificil), `tipo` (multipla ou discursiva; sem alternativas vira discursiva). Há um botão **Baixar modelo**. Antes de gravar aparece a prévia com o que entra e o que tem problema.
 
 **Listas:** as questões vêm do banco; o aluno vê a lista sem as respostas, e o gabarito (com a resolução) abre sozinho na data de liberação. O envio de respostas pelo site fica para a próxima etapa: por enquanto o aluno marca "entregue" e o professor lança nota e feedback em Entregas e correções.

@@ -42,6 +42,8 @@ export function salvarTurma(id, t) {
     ativa: t.ativa !== false,
     criado_em: t.criado_em || agoraISO(),
   };
+  // dias e horário da turma (cronograma automático)
+  if (t.agenda) d.agenda = { inicio: String(t.agenda.inicio || ""), dias: (t.agenda.dias || []).map(String).slice(0, 7), hora: String(t.agenda.hora || "").slice(0, 40) };
   return gravar("turmas", id, d);
 }
 export const apagarTurma = (id) => apagar("turmas", id);
@@ -191,6 +193,13 @@ export async function listarAulas() {
   return prog.map((p) => { const a = bib.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; })
     .filter(Boolean)
     .sort((a, b) => String(a.turma).localeCompare(String(b.turma)) || (a.numero ?? 0) - (b.numero ?? 0));
+}
+
+// ---------- frequência (quem abriu o Board da turma durante a aula) ----------
+// frequencia/<folha>__<uid>: { folha, turma, aluno, nome, primeira, ultima } — gravado pelo aluno
+export async function frequenciaDaTurma(turma) {
+  const { db, fs } = await fb();
+  return lista(await fs.getDocs(fs.query(fs.collection(db, "frequencia"), fs.where("turma", "==", turma))));
 }
 
 // ---------- avisos ----------

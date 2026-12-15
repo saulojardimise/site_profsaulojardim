@@ -70,7 +70,8 @@ service cloud.firestore {
     match /turmas/{id} {
       allow read: if professor() || institucional();
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['instituicao', 'disciplinaId', 'disciplina', 'nome', 'semestre', 'ativa', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['instituicao', 'disciplinaId', 'disciplina', 'nome', 'semestre', 'ativa', 'agenda', 'criado_em'])
+        && (!('agenda' in request.resource.data) || request.resource.data.agenda is map)
         && texto(request.resource.data.disciplina, 120)
         && texto(request.resource.data.nome, 80)
         && textoOpc(request.resource.data, 'instituicao', 80)
@@ -124,6 +125,20 @@ service cloud.firestore {
         && texto(request.resource.data.nome, 120)
         && textoOpc(request.resource.data, 'descricao', 2000)
         && listaOpc(request.resource.data, 'instituicoes', 10);
+      allow delete: if professor();
+    }
+
+    // ---------- frequência: aluno abriu o Board da turma durante a aula ----------
+    // frequencia/<folha>__<uid>. O aluno grava a própria; o professor lê todas.
+    match /frequencia/{id} {
+      allow read: if professor() || (logado() && resource.data.aluno == request.auth.uid);
+      allow create, update: if logado()
+        && request.resource.data.keys().hasOnly(['folha', 'turma', 'aluno', 'nome', 'primeira', 'ultima'])
+        && request.resource.data.aluno == request.auth.uid
+        && id == request.resource.data.folha + '__' + request.auth.uid
+        && texto(request.resource.data.nome, 120)
+        && aprovadoEm(request.resource.data.turma)
+        && get(/databases/$(database)/documents/folhas/$(request.resource.data.folha)).data.turma == request.resource.data.turma;
       allow delete: if professor();
     }
 
