@@ -581,3 +581,15 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .cab-disc .titulo-sec { line-height: 1.2; }
 .cab-disc p { margin-top: 8px; }
 .insts-disc { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* material: notebook do Colab enviado */
+.envio-nb { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 44px; }
+.envio-nb label.btn { cursor: pointer; }
+.envio-nb label.btn:focus-within { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+.nb-nome { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-weight: 700; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-nome .icone { flex: 0 0 auto; color: var(--cobalto); }
+.nb-passos { display: grid; gap: 16px; margin-top: 24px; max-width: 720px; }
+.nb-passo { display: flex; gap: 16px; align-items: flex-start; }
+.nb-passo .num { flex: 0 0 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--cobalto); color: #fff; font-weight: 800; }
+.nb-passo h2 { font-size: 20px; margin-bottom: 6px; }
+.nb-passo p { color: var(--texto-2); margin-bottom: 12px; }

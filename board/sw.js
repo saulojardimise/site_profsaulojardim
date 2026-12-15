@@ -2,7 +2,7 @@
 // Ao publicar uma versão nova, aumente o número abaixo.
 // O cache "board-paginas" (imagens das páginas dos Boards) NUNCA é apagado aqui:
 // ele é cuidado por materiais-api.js (até 15 Boards, renovado quando o material muda).
-const CACHE = "board-site-v5";
+const CACHE = "board-site-v6";
 const SHELL = [
   "./", "index.html", "material.html", "f.html", "manifest.webmanifest",
   "assets/css/brand.css", "assets/css/app.css", "assets/css/board.css",
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.includes("/__board-paginas/")) return;
   e.respondWith(
-    fetch(e.request).then((r) => {
+    fetch(e.request, { cache: "no-cache" }).then((r) => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); }
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }))

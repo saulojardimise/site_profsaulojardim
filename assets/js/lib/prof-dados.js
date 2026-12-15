@@ -127,12 +127,45 @@ export function salvarAulaBiblioteca(id, a, anterior) {
     numero: Number(a.numero) || 0, titulo: String(a.titulo || "").trim().slice(0, 160),
     descricao: String(a.descricao || "").slice(0, 5000), cor: a.cor === "cobalto" ? "cobalto" : "marinho",
     board: a.board ? { material: a.board.material, paginas: Number(a.board.paginas) || 0, capa: String(a.board.capa || "").slice(0, 120000), titulo: String(a.board.titulo || "").slice(0, 160) } : null,
-    materiais: (a.materiais || []).slice(0, 30).map((m) => ({ tipo: m.tipo, titulo: String(m.titulo || "").slice(0, 120), url: String(m.url || "").trim().slice(0, 1000) })),
+    materiais: (a.materiais || []).slice(0, 30).map((m) => ({ tipo: m.tipo, titulo: String(m.titulo || "").slice(0, 120), url: String(m.url || "").trim().slice(0, 1000),
+      ...(m.arquivo ? { arquivo: String(m.arquivo), nome: String(m.nome || "").slice(0, 160) } : {}) })),
     criado_em: anterior?.criado_em || agoraISO(), atualizado_em: agoraISO(),
   };
   return gravar("aulas", id, d);
 }
 export const apagarAulaBiblioteca = (id) => apagar("aulas", id);
+
+// ---------- arquivos enviados (notebook .ipynb do Colab), guardados no próprio Firestore ----------
+// arquivos/<id>: { nome, tipo, tamanho, partes, criado_em }; arquivos/<id>/partes/<i>: { t } (até 300 mil caracteres cada)
+const PARTE = 300000; // caracteres: mesmo com acentos (até 3 bytes) fica abaixo do limite de 1 MB por documento
+export const LIMITE_NOTEBOOK = 8 * 1024 * 1024;
+/** Lê, confere e grava um .ipynb. Devolve { id, nome, tamanho }. */
+export async function enviarNotebook(arquivo, { aoProgresso } = {}) {
+  if (!/\.ipynb$/i.test(arquivo.name)) throw Object.assign(new Error("tipo"), { code: "nb/tipo" });
+  if (arquivo.size > LIMITE_NOTEBOOK) throw Object.assign(new Error("grande"), { code: "nb/grande" });
+  const texto = await arquivo.text();
+  let nb; try { nb = JSON.parse(texto); } catch { throw Object.assign(new Error("json"), { code: "nb/invalido" }); }
+  if (!Array.isArray(nb?.cells)) throw Object.assign(new Error("cells"), { code: "nb/invalido" });
+  const partes = [];
+  for (let i = 0; i < texto.length; i += PARTE) partes.push(texto.slice(i, i + PARTE));
+  const { db, fs } = await fb();
+  const ref = fs.doc(fs.collection(db, "arquivos"));
+  for (let i = 0; i < partes.length; i++) {
+    await fs.setDoc(fs.doc(db, "arquivos", ref.id, "partes", String(i)), { t: partes[i] });
+    aoProgresso?.((i + 1) / partes.length);
+  }
+  // o documento principal por último: só existe quando todas as partes já estão gravadas
+  await fs.setDoc(ref, { nome: arquivo.name.slice(0, 160), tipo: "ipynb", tamanho: arquivo.size, partes: partes.length, criado_em: agoraISO() });
+  return { id: ref.id, nome: arquivo.name.slice(0, 160), tamanho: arquivo.size };
+}
+export async function apagarArquivo(id) {
+  const { db, fs } = await fb();
+  const s = await fs.getDoc(fs.doc(db, "arquivos", id)).catch(() => null);
+  const n = s?.exists() ? Number(s.data().partes) || 0 : 0;
+  await fs.deleteDoc(fs.doc(db, "arquivos", id));
+  for (let i = 0; i < Math.max(n, 1); i++) await fs.deleteDoc(fs.doc(db, "arquivos", id, "partes", String(i))).catch(() => {});
+}
+export const linkNotebook = (id) => `notebook.html?id=${encodeURIComponent(id)}`;
 
 // ---------- programação da turma (semestre) ----------
 export const listarProgramacao = () => todos("programacao");

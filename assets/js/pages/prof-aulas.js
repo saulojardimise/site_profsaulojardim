@@ -5,14 +5,15 @@
 //   liberadas, em que data, prazos dos materiais e o Board da turma para apresentar.
 import { areaProfessor, avisar, confirmarDuasVezes } from "../lib/prof-shell.js";
 import {
-  listarDisciplinas, salvarDisciplina, apagarDisciplina, INSTITUICOES, instDaDisciplina, listarBiblioteca, salvarAulaBiblioteca, apagarAulaBiblioteca,
+  listarDisciplinas, salvarDisciplina, apagarDisciplina, INSTITUICOES, instDaDisciplina, listarBiblioteca, salvarAulaBiblioteca, apagarAulaBiblioteca, enviarNotebook, apagarArquivo, linkNotebook, LIMITE_NOTEBOOK,
   listarProgramacao, salvarProgramacao, apagarProgramacao, salvarTurma, rotuloTurma,
 } from "../lib/prof-dados.js";
 import { idProgramacao, linkFolha } from "../lib/programacao.js";
 import { esc, icone, dataCurta } from "../lib/ui.js";
 
 const TIPOS = [
-  { id: "pdf", rotulo: "PDF / arquivo (link)" }, { id: "link", rotulo: "Link" }, { id: "colab", rotulo: "Colab" },
+  { id: "notebook", rotulo: "Notebook do Colab (.ipynb)" },
+  { id: "pdf", rotulo: "PDF / arquivo (link)" }, { id: "link", rotulo: "Link" }, { id: "colab", rotulo: "Colab (link)" },
   { id: "video", rotulo: "Vídeo" }, { id: "board", rotulo: "Outro Board (link)" },
 ];
 const ABAS = [{ id: "biblioteca", rotulo: "Biblioteca" }, { id: "programacao", rotulo: "Programação das turmas" }];
@@ -23,7 +24,7 @@ const boardFolhas = () => import("../../../board/assets/js/lib/folhas-api.js");
 areaProfessor("aulas", async (ctx, main) => {
   const [disciplinas, aulas, programacao] = await Promise.all([listarDisciplinas(), listarBiblioteca(), listarProgramacao()]);
   const estado = {
-    disc: "", editando: null, rascunho: null, novaDisc: false, editDisc: null,
+    disc: "", editando: null, rascunho: null, nbNovos: [], novaDisc: false, editDisc: null,
     turma: (ctx.turmas.find((t) => t.ativa !== false) || ctx.turmas[0])?.id || "",
   };
   estado.disc = disciplinas[0]?.id || "";
@@ -88,7 +89,9 @@ areaProfessor("aulas", async (ctx, main) => {
     el.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => abrirAula(b.dataset.editar)));
     el.querySelectorAll("[data-apagar]").forEach((b) => confirmarDuasVezes(b, async () => {
       const id = b.dataset.apagar;
+      const nbs = (aulas.find((a) => a.id === id)?.materiais || []).map((m) => m.arquivo).filter(Boolean);
       await apagarAulaBiblioteca(id);
+      for (const a of nbs) await apagarArquivo(a).catch(() => {});
       // tira a aula da programação das turmas
       for (const p of programacao.filter((x) => x.aula === id)) await apagarProgramacao(p.turma, p.aula).catch(() => {});
       aulas.splice(aulas.findIndex((a) => a.id === id), 1);
@@ -164,7 +167,7 @@ areaProfessor("aulas", async (ctx, main) => {
         <fieldset class="campo"><legend>Materiais e links</legend>
           <div id="materiais"></div>
           <button class="btn btn-gelo btn-pequeno" type="button" id="add-mat">${icone("novo")}Adicionar material</button>
-          <p class="ajuda">Listas em PDF, Colab, vídeos, artigos… Os prazos são definidos por turma, na Programação.</p>
+          <p class="ajuda">Notebook do Colab (envie o .ipynb), listas em PDF, vídeos, artigos… Os prazos são definidos por turma, na Programação.</p>
         </fieldset>
         <p class="erro" id="erro" role="alert" hidden></p>
         <div class="acoes" style="margin:0"><button class="btn btn-principal" type="submit">${estado.editando === "nova" ? "Criar aula" : "Salvar aula"}</button><button class="btn btn-gelo" type="button" id="cancelar">Cancelar</button></div>
@@ -216,13 +219,35 @@ areaProfessor("aulas", async (ctx, main) => {
       <div class="mat-linha mat-linha-bib" data-i="${i}">
         <select data-campo="tipo" aria-label="Tipo">${TIPOS.map((t) => `<option value="${t.id}"${t.id === m.tipo ? " selected" : ""}>${t.rotulo}</option>`).join("")}</select>
         <input data-campo="titulo" aria-label="Título" placeholder="Título (ex.: Lista 3)" maxlength="120" value="${esc(m.titulo || "")}">
-        <input data-campo="url" aria-label="Link" placeholder="https://…" maxlength="1000" value="${esc(m.url || "")}">
+        ${m.tipo === "notebook" ? `<div class="envio-nb">
+            ${m.arquivo ? `<span class="nb-nome" title="${esc(m.nome || "")}">${icone("colab")}${esc(m.nome || "notebook.ipynb")}</span>` : '<span class="legenda">Nenhum arquivo enviado</span>'}
+            <label class="btn btn-gelo btn-pequeno">${icone("upload")}${m.arquivo ? "Trocar" : "Enviar .ipynb"}<input type="file" accept=".ipynb,application/x-ipynb+json,application/json" class="sr-only" data-nb="${i}"></label>
+          </div>`
+        : `<input data-campo="url" aria-label="Link" placeholder="https://…" maxlength="1000" value="${esc(m.url || "")}">`}
         <div class="mat-botoes">
           <button class="btn-icone-claro" type="button" data-sobe="${i}" aria-label="Subir"${i === 0 ? " disabled" : ""}>↑</button>
           <button class="btn-icone-claro" type="button" data-tira="${i}" aria-label="Remover">${icone("x")}</button>
         </div>
       </div>`).join("") : '<p class="legenda">Nenhum material.</p>';
     el.querySelectorAll("[data-campo]").forEach((inp) => inp.addEventListener("input", () => { ms[Number(inp.closest(".mat-linha").dataset.i)][inp.dataset.campo] = inp.value; }));
+    el.querySelectorAll("select[data-campo=tipo]").forEach((sel) => sel.addEventListener("change", () => desenharMateriais()));
+    el.querySelectorAll("[data-nb]").forEach((inp) => inp.addEventListener("change", async () => {
+      const arq = inp.files?.[0]; if (!arq) return;
+      const m = ms[Number(inp.dataset.nb)], caixa = inp.closest(".envio-nb");
+      caixa.innerHTML = '<span class="legenda" aria-live="polite">Enviando… 0%</span>';
+      try {
+        const r = await enviarNotebook(arq, { aoProgresso: (x) => { caixa.firstElementChild.textContent = `Enviando… ${Math.round(x * 100)}%`; } });
+        if (m.arquivo && estado.nbNovos.includes(m.arquivo)) apagarArquivo(m.arquivo).catch(() => {}); // troca antes de salvar
+        Object.assign(m, { arquivo: r.id, nome: r.nome, url: linkNotebook(r.id) });
+        if (!m.titulo) m.titulo = r.nome.replace(/\.ipynb$/i, "");
+        estado.nbNovos.push(r.id);
+        avisar("Notebook enviado."); const er = main.querySelector("#erro"); if (er) er.hidden = true;
+      } catch (e) {
+        console.error(e);
+        avisar(e.code === "nb/tipo" ? "Escolha um arquivo .ipynb." : e.code === "nb/grande" ? `O notebook passa de ${LIMITE_NOTEBOOK / 1048576} MB. Limpe as saídas (Editar → Limpar todas as saídas) e envie de novo.` : e.code === "nb/invalido" ? "Esse arquivo não parece um notebook do Colab/Jupyter." : "Não foi possível enviar o notebook.", "erro");
+      }
+      desenharMateriais();
+    }));
     el.querySelectorAll("[data-tira]").forEach((b) => b.addEventListener("click", () => { ms.splice(Number(b.dataset.tira), 1); desenharMateriais(); }));
     el.querySelectorAll("[data-sobe]").forEach((b) => b.addEventListener("click", () => { const i = Number(b.dataset.sobe); [ms[i - 1], ms[i]] = [ms[i], ms[i - 1]]; desenharMateriais(); }));
   }
@@ -234,6 +259,8 @@ areaProfessor("aulas", async (ctx, main) => {
     el.querySelector("#add-mat").addEventListener("click", () => { estado.rascunho.materiais.push({ tipo: "pdf", titulo: "", url: "" }); desenharMateriais(); el.querySelector(".mat-linha:last-child [data-campo=titulo]")?.focus(); });
     el.querySelector("#cancelar").addEventListener("click", async () => {
       if (estado.boardNovo) { const M = await boardMat(); await M.excluirMaterial(estado.boardNovo).catch(() => {}); }
+      for (const a of estado.nbNovos) apagarArquivo(a).catch(() => {});
+      estado.nbNovos = [];
       estado.editando = null; estado.boardNovo = null; desenhar();
     });
     f.addEventListener("submit", async (ev) => {
@@ -242,8 +269,11 @@ areaProfessor("aulas", async (ctx, main) => {
       const falha = (m, c) => { erro.textContent = m; erro.hidden = false; c?.focus(); };
       const r = estado.rascunho;
       if (!f.titulo.value.trim()) return falha("Dê um título à aula.", f.titulo);
-      r.materiais = r.materiais.filter((m) => m.url || m.titulo);
-      const ruim = r.materiais.find((m) => !/^https?:\/\//i.test(String(m.url || "").trim()));
+      r.materiais = r.materiais.filter((m) => m.tipo === "notebook" || m.url || m.titulo);
+      const semArq = r.materiais.find((m) => m.tipo === "notebook" && !m.arquivo);
+      if (semArq) return falha(`Envie o arquivo .ipynb de "${semArq.titulo || "Notebook do Colab"}".`);
+      r.materiais.forEach((m) => { if (m.tipo !== "notebook") { delete m.arquivo; delete m.nome; } });
+      const ruim = r.materiais.find((m) => m.tipo !== "notebook" && !/^https?:\/\//i.test(String(m.url || "").trim()));
       if (ruim) return falha(`O material "${ruim.titulo || ruim.tipo}" precisa de um link que comece com https://.`);
       const ant = estado.editando === "nova" ? null : aulas.find((x) => x.id === estado.editando);
       const d = discDe(estado.disc);
@@ -254,6 +284,9 @@ areaProfessor("aulas", async (ctx, main) => {
         if (ant?.board?.material && ant.board.material !== dados.board?.material && !programacao.some((p) => p.folhaMaterial === ant.board.material)) {
           const M = await boardMat(); await M.excluirMaterial(ant.board.material).catch(() => {});
         }
+        const ficam = new Set(dados.materiais.map((m) => m.arquivo).filter(Boolean));
+        for (const a of [...(ant?.materiais || []).map((m) => m.arquivo), ...estado.nbNovos]) if (a && !ficam.has(a)) apagarArquivo(a).catch(() => {});
+        estado.nbNovos = [];
         const salva = { ...dados, id, numero: Number(dados.numero) || 0, titulo: dados.titulo.trim() };
         if (ant) Object.assign(ant, salva); else aulas.push(salva);
         estado.editando = null; estado.boardNovo = null;

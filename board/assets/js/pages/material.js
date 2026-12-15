@@ -140,16 +140,18 @@ if (mat) {
   ]);
   const aulaDoBoard = biblioteca.find((a) => a.board?.material === mat.id);
   const rotulo = (t) => [t.instituicao, t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ");
+  // só as turmas da disciplina desta aula (a turma antiga sem disciplina ligada entra pelo nome)
+  const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const daDisciplina = (t) => aulaDoBoard && (t.disciplinaId ? t.disciplinaId === aulaDoBoard.disciplinaId : norm(t.disciplina) === norm(aulaDoBoard.disciplina));
   const desenharTurmas = () => {
-    const ativas = turmas.filter((t) => t.ativa !== false);
-    const daDisc = ativas.filter((t) => aulaDoBoard && t.disciplinaId === aulaDoBoard.disciplinaId);
-    const outras = ativas.filter((t) => !daDisc.includes(t));
+    const lista = turmas.filter((t) => t.ativa !== false && daDisciplina(t));
     const temBoard = (t) => folhas.some((f) => f.aluno_nome === `Turma ${rotulo(t)}`.slice(0, 80));
     const opc = (t) => `<option value="${esc(t.id)}">${esc(rotulo(t))}${temBoard(t) ? " (já tem Board)" : ""}</option>`;
-    $("nova-turma").innerHTML = !ativas.length ? '<option value="">Nenhuma turma ativa: crie em Turmas e alunos</option>'
-      : '<option value="" selected disabled>Escolha a turma…</option>' + (daDisc.length && outras.length ? `<optgroup label="Desta disciplina">${daDisc.map(opc).join("")}</optgroup><optgroup label="Outras turmas">${outras.map(opc).join("")}</optgroup>`
-      : ativas.map(opc).join(""));
-    $("nova-btn").disabled = !ativas.length;
+    $("nova-turma").innerHTML = !aulaDoBoard ? '<option value="">Este Board não está numa aula da biblioteca</option>'
+      : !lista.length ? `<option value="">Nenhuma turma ativa de ${esc(aulaDoBoard.disciplina || "esta disciplina")}: crie em Turmas e alunos</option>`
+      : '<option value="" selected disabled>Escolha a turma…</option>' + lista.map(opc).join("");
+    $("nova-turma").value = "";
+    $("nova-btn").disabled = !lista.length;
   };
   let folhas = [];
   const status = (f) => (f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>`

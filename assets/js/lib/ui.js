@@ -86,8 +86,8 @@ const PATHS = {
 export const icone = (nome, cls = "icone") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[nome] || ""}</svg>`;
 
 // ---------- materiais ----------
-const ROTULO = { board: "Slides", colab: "Colab", link: "Link", pdf: "PDF", video: "Vídeo" };
-const ICONE = { board: "slides", colab: "colab", link: "link", pdf: "pdf", video: "video" };
+const ROTULO = { board: "Slides", colab: "Colab", notebook: "Notebook do Colab", link: "Link", pdf: "PDF", video: "Vídeo" };
+const ICONE = { board: "slides", colab: "colab", notebook: "colab", link: "link", pdf: "pdf", video: "video" };
 export const rotuloMaterial = (m) => (m?.titulo || ROTULO[m?.tipo] || "Material").trim();
 export const resumoMateriais = (lista = []) => lista.map(rotuloMaterial).join(" · ");
 

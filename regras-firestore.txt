@@ -127,6 +127,25 @@ service cloud.firestore {
       allow delete: if professor();
     }
 
+    // ---------- arquivos enviados pelo professor (notebook .ipynb do Colab), em partes ----------
+    // Leitura aberta, como as aulas da biblioteca: o link só aparece em aula liberada.
+    match /arquivos/{id} {
+      allow read: if true;
+      allow create, update: if professor()
+        && request.resource.data.keys().hasOnly(['nome', 'tipo', 'tamanho', 'partes', 'criado_em'])
+        && texto(request.resource.data.nome, 160)
+        && request.resource.data.tipo == 'ipynb'
+        && request.resource.data.partes is int && request.resource.data.partes <= 40;
+      allow delete: if professor();
+      match /partes/{i} {
+        allow read: if true;
+        allow create, update: if professor()
+          && request.resource.data.keys().hasOnly(['t'])
+          && request.resource.data.t is string && request.resource.data.t.size() <= 300000;
+        allow delete: if professor();
+      }
+    }
+
     // ---------- biblioteca: aulas (título, apresentação em Board, materiais e links) ----------
     // Leitura aberta: o site público e os alunos mostram as aulas que estão liberadas na programação.
     match /aulas/{id} {
