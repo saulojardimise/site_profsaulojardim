@@ -2,7 +2,7 @@ import { usuario, sair, toast, friendlyError, registerSW, setTitle, esc, icon, c
 import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, ligarTamanho } from "../lib/lousa.js";
-import { criarFolha, folhasDoMaterial, excluirFolhasDoMaterial } from "../lib/folhas-api.js";
+import { criarFolha, folhasDoMaterial, excluirFolhasDoMaterial, excluirFolha } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -173,19 +173,40 @@ if (mat) {
     const a = p && biblioteca.find((x) => x.id === p.aula);
     return a ? `Aula ${a.numero ?? ""} · ${a.titulo}` : "Ainda não está em nenhuma aula";
   };
+  // cópia feita para turma de outra disciplina (ou do jeito antigo, sem turma)
+  const problema = (f) => {
+    const t = turmas.find((x) => x.id === (f.turma || programacao.find((p) => p.folha === f.id)?.turma));
+    if (!f.turma) return "Feita antes da escolha de turma: só você abre. Exclua e crie de novo.";
+    if (aulaDoBoard && t && discDaTurma(t) !== aulaDoBoard.disciplinaId) return "Esta turma é de outra disciplina. Exclua se foi engano.";
+    return "";
+  };
   async function carregarFolhas() {
     try { folhas = await folhasDoMaterial(mat.id); } catch (err) { folhas = []; toast(friendlyError(err)); }
     $("folhas").innerHTML = folhas.length ? folhas.map((f) => `
       <div class="folha-row">
-        <span class="nome"><b>${esc(f.aluno_nome || "Sem nome")}</b><small>${esc(ondeEsta(f))} · criado em ${dataBr(f.criado_em)}${f.sessoes.length ? ` · ${f.sessoes.length} aula(s)` : ""}</small></span>
+        <span class="nome"><b>${esc(f.aluno_nome || "Sem nome")}</b><small>${esc(ondeEsta(f))} · criado em ${dataBr(f.criado_em)}${f.sessoes.length ? ` · ${f.sessoes.length} aula(s)` : ""}</small>${problema(f) ? `<small class="folha-alerta">⚠ ${esc(problema(f))}</small>` : ""}</span>
         ${status(f)}
         <span class="acoes">
           <a class="btn btn-primary mini" href="f.html?id=${encodeURIComponent(f.id)}">Abrir</a>
+          <button class="btn btn-soft mini perigo" type="button" data-excluir="${esc(f.id)}">Excluir</button>
         </span>
       </div>`).join("") : `<p class="hint">Nenhum ainda. Escolha a turma e a aula e toque em “Criar Board da turma”.</p>`;
     desenharTurmas();
   }
   await carregarFolhas();
+  $("folhas").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-excluir]"); if (!b) return;
+    const f = folhas.find((x) => x.id === b.dataset.excluir);
+    if (!confirm(`Excluir o Board de ${f?.aluno_nome || "turma"}? O que foi escrito nele será apagado.`)) return;
+    b.disabled = true;
+    try {
+      await excluirFolha(f.id);
+      // tira o Board da aula da turma, para não ficar um link quebrado
+      for (const p of programacao.filter((x) => x.folha === f.id)) { p.folha = ""; p.folhaMaterial = ""; await site.salvarProgramacao(p).catch((err) => console.error(err)); }
+      toast("Board excluído.");
+      await carregarFolhas();
+    } catch (err) { toast(friendlyError(err)); b.disabled = false; }
+  });
   $("f-nova").addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = turmas.find((x) => x.id === $("nova-turma").value);

@@ -61,3 +61,6 @@ h1, h2, h3, .page-title, .section-title { font-family: var(--serif); font-weight
 
 /* foto do professor no lugar do logo de barras */
 .logo-board .logo-foto { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0a5cff; }
+
+.folha-alerta { color: #9A5B00 !important; font-weight: 700; margin-top: 2px; }
+.btn.mini.perigo { color: #B42318; }
