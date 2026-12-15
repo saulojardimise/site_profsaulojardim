@@ -201,6 +201,25 @@ export async function ouvirPresenca(id, aoMudar) {
   });
 }
 
+// ---------- Onde o professor está (a turma acompanha durante a aula) ----------
+// folhas/<id>/presenca/professor: { pagina, ativo, guiar, em }
+/** Professor: avisa a página em que está, se está com o Board aberto e se a turma deve segui-lo. */
+export async function marcarProfessor(id, { pagina, ativo, guiar }) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "professor"), { pagina: Math.round(Number(pagina) || 1), ativo: !!ativo, guiar: !!guiar, em: F.serverTimestamp() });
+}
+/** Turma: aoMudar({ pagina, ativo, guiar, em }) a cada mudança (null se não houver registro). */
+export async function ouvirProfessor(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "professor"), (d) => {
+    if (!d.exists()) return aoMudar(null);
+    const a = d.data();
+    aoMudar({ pagina: Number(a.pagina), ativo: !!a.ativo, guiar: !!a.guiar, em: iso(a.em) || new Date().toISOString() });
+  });
+}
+
 /**
  * Conclui (trava para o aluno) ou reabre. liberado_ate = última página que o aluno pode ver
  * depois de concluído (null = todas). Reabrir libera todas de novo.
@@ -253,6 +272,7 @@ async function apagar(ids) {
     const b = F.writeBatch(fs);
     [...est.docs, ...imgs.docs].forEach((d) => b.delete(d.ref));
     b.delete(F.doc(fs, "folhas", id, "presenca", "aluno"));
+    b.delete(F.doc(fs, "folhas", id, "presenca", "professor"));
     b.delete(F.doc(fs, "folhas", id));
     await b.commit();
   }

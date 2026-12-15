@@ -1747,3 +1747,14 @@ body.em-apresentacao { overflow: hidden; }
 .ea-enviados { background: var(--ivory); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
 .ea-enviados small { color: var(--ink-3); }
 .envio-go .hw-go .tag { flex: none !important; width: auto; }
+
+/* turma acompanhando o professor durante a aula */
+body.seguindo .lousa-pg:not(.is-guia) { display: none !important; }
+body.seguindo .paginas-trancadas { display: none; }
+.faixa-guia { position: fixed; bottom: 0; left: 0; right: 0; z-index: 2147483000; display: flex; justify-content: center; align-items: center; gap: 8px;
+  padding: 8px 16px; background: #0a5cff; color: #fff; font: 700 .9rem var(--sans); box-shadow: 0 -2px 10px rgba(10, 30, 80, .25); }
+.faixa-guia::before { content: "🔒"; }
+body.seguindo { padding-bottom: 44px; }
+.pg-ir:disabled { opacity: 1; color: inherit; background: transparent; }
+.btn.guiar { font-weight: 700; }
+.btn.guiar[aria-pressed="false"] { background: var(--card); border: 1px solid var(--line); }

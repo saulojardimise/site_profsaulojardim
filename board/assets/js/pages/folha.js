@@ -4,7 +4,7 @@ import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
 import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -150,21 +150,24 @@ if (p) {
 
     // concluída / reaberta
     let travaAtual = null;
+    const emAula = () => !!folha && !folha.preparada && !folha.concluida && !folha.reabrir;
+    let aoMudarEstado = () => {};
     function aplicarTrava() {
       const trava = folha.concluida && !(prof && folha.reabrir);
       const prep = (!folha.concluida && folha.preparada) || !!folha.reabrir;
       $("status").className = trava ? "done-pill" : prep ? "done-pill prep" : "done-pill warn";
-      $("status").textContent = folha.reabrir ? (prof ? "Continua em outra aula · toque em Iniciar aula" : "Em pausa · o professor vai continuar") : trava ? "✓ Concluída" : prep ? "Preparado · o aluno ainda não vê" : "Em andamento";
+      $("status").textContent = folha.reabrir ? (prof ? "Continua em outra aula · toque em Iniciar aula" : "Em pausa · o professor vai continuar") : trava ? "✓ Concluída" : prep ? "Preparado · a turma ainda não vê" : "Em andamento";
       $("aviso-trava").hidden = !trava || prof;
       $("bar").hidden = trava && !prof;
       $("btn-concluir").hidden = !prof;
-      $("btn-concluir").textContent = trava ? "Reabrir para o aluno" : prep ? "Iniciar aula" : "Concluir aula";
+      $("btn-concluir").textContent = trava ? "Reabrir para a turma" : prep ? "Iniciar aula" : "Concluir aula";
       $("btn-concluir").classList.toggle("is-iniciar", prep);
       $("btn-continuar").hidden = !(prof && trava) || !!folha.reabrir;
       $("btn-lib").hidden = !(prof && trava) || !!folha.reabrir;
-      $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `Aluno vê até a página ${folha.liberado_ate} · alterar` : "Aluno vê todas as páginas · alterar";
+      $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `A turma vê até a página ${folha.liberado_ate} · alterar` : "A turma vê todas as páginas · alterar";
       // a professora sempre pode mexer; o aluno só enquanto a folha estiver aberta
       if (travaAtual !== (trava && !prof)) { travaAtual = trava && !prof; lousa.setTravada(travaAtual); }
+      aoMudarEstado();
     }
     aplicarTrava();
     avisarSite("pronto", { folha: folha.id, estado: folha.concluida ? "concluida" : folha.preparada || folha.reabrir ? "preparada" : "aberta", professor: prof });
@@ -214,6 +217,69 @@ if (p) {
       $("img-file").addEventListener("change", () => { const f = $("img-file").files[0]; if (f) colar(f); $("img-file").value = ""; });
     }
 
+    // ---------- turma segue o professor durante a aula ----------
+    if (prof) {
+      let guiar = store.get("board_guiar") !== "0";
+      let enviado = null, timerG = null; // último registro gravado
+      const btn = $("btn-guiar");
+      const pintarBotao = () => {
+        btn.hidden = !emAula();
+        btn.setAttribute("aria-pressed", String(guiar));
+        btn.textContent = guiar ? "🔒 Turma segue você" : "🔓 Turma navega livre";
+        btn.title = guiar ? "A turma vê só a página em que você está. Toque para deixar a turma navegar livre." : "A turma navega pelas páginas. Toque para a turma seguir você.";
+      };
+      const avisarProfessor = (forcar = false) => {
+        const ativo = emAula() && document.visibilityState === "visible";
+        if (!emAula() && !(enviado && enviado.ativo)) return; // fora de aula: só desliga o que estava ligado
+        const reg = { pagina: lousa.paginaVisivel(), ativo, guiar };
+        if (!forcar && enviado && enviado.pagina === reg.pagina && enviado.ativo === reg.ativo && enviado.guiar === reg.guiar) return;
+        enviado = reg;
+        marcarProfessor(folha.id, reg).catch(() => {});
+      };
+      btn.addEventListener("click", () => { guiar = !guiar; store.set("board_guiar", guiar ? "1" : "0"); pintarBotao(); avisarProfessor(true); toast(guiar ? "A turma segue você." : "A turma navega livre."); });
+      // rolou ou pulou de página: espera ~400 ms parado antes de gravar (capture pega a rolagem da tela cheia)
+      document.addEventListener("scroll", () => { clearTimeout(timerG); timerG = setTimeout(() => avisarProfessor(), 400); }, { passive: true, capture: true });
+      addEventListener("board:pagina", () => { clearTimeout(timerG); timerG = setTimeout(() => avisarProfessor(), 400); });
+      setInterval(() => { if (document.visibilityState === "visible" && emAula()) avisarProfessor(true); }, 25000); // "estou aqui"
+      document.addEventListener("visibilitychange", () => avisarProfessor(true));
+      addEventListener("pagehide", () => { if (emAula()) marcarProfessor(folha.id, { pagina: lousa.paginaVisivel(), ativo: false, guiar }).catch(() => {}); });
+      // Iniciar aula / concluir: avisa na hora, sem esperar o próximo "estou aqui"
+      aoMudarEstado = () => { pintarBotao(); avisarProfessor(true); };
+      pintarBotao();
+      avisarProfessor(true);
+    } else {
+      let guia = null, seguindo = false, paginaGuia = null;
+      const faixa = $("faixa-guia");
+      const avaliar = () => {
+        const el = guia && document.querySelector(`.lousa-pg[data-n="${guia.pagina}"]`);
+        const vale = !!(guia && el && emAula() && guia.ativo && guia.guiar && Date.now() - new Date(guia.em).getTime() < 70000);
+        if (!vale) {
+          if (seguindo) {
+            const onde = paginaGuia;
+            seguindo = false; paginaGuia = null;
+            document.body.classList.remove("seguindo");
+            document.querySelectorAll(".lousa-pg.is-guia").forEach((x) => x.classList.remove("is-guia"));
+            faixa.hidden = true;
+            // continua na página em que estava, agora com todas visíveis
+            requestAnimationFrame(() => { dispatchEvent(new CustomEvent("board:ir", { detail: onde })); setTimeout(() => dispatchEvent(new Event("board:numero")), 500); });
+          }
+          return;
+        }
+        const mudou = !seguindo || paginaGuia !== guia.pagina;
+        document.querySelectorAll(".lousa-pg.is-guia").forEach((x) => { if (x !== el) x.classList.remove("is-guia"); });
+        el.classList.add("is-guia");
+        document.body.classList.add("seguindo");
+        faixa.textContent = `Acompanhando o professor · página ${guia.pagina}`;
+        faixa.hidden = false;
+        seguindo = true; paginaGuia = guia.pagina;
+        if (mudou) requestAnimationFrame(() => dispatchEvent(new CustomEvent("board:ir", { detail: guia.pagina })));
+        dispatchEvent(new Event("board:numero"));
+      };
+      await ouvirProfessor(folha.id, (x) => { guia = x; avaliar(); });
+      setInterval(avaliar, 10000);               // libera a turma se o professor sumir
+      aoMudarEstado = avaliar;                    // iniciou / concluiu
+    }
+
     // ---------- onde o aluno está ----------
     if (!prof) {
       let ultima = null, timerP = null;
@@ -233,7 +299,7 @@ if (p) {
     }
     if (prof) {
       let pres = null;
-      const nome = (folha.aluno_nome || "O aluno").split(" ")[0] || "O aluno";
+      const nome = "A turma";
       const pintarPresenca = () => {
         document.querySelectorAll(".lousa-num.aluno-aqui").forEach((el) => { el.classList.remove("aluno-aqui"); el.removeAttribute("data-quem"); });
         const online = pres && pres.ativo && Date.now() - new Date(pres.em).getTime() < 70000;
@@ -244,7 +310,7 @@ if (p) {
         b.disabled = !online;
         if (online) {
           const num = document.querySelector(`.lousa-pg[data-n="${pres.pagina}"] .lousa-num`);
-          if (num) { num.classList.add("aluno-aqui"); num.dataset.quem = `${pres.pagina} · ${nome} aqui`; }
+          if (num) { num.classList.add("aluno-aqui"); num.dataset.quem = `${pres.pagina} · turma aqui`; }
         }
       };
       await ouvirPresenca(folha.id, (x) => { pres = x; pintarPresenca(); });
@@ -287,22 +353,22 @@ if (p) {
     $("btn-lib").addEventListener("click", () => abrirConcluir(true));
     $("btn-continuar").addEventListener("click", async () => {
       $("btn-continuar").disabled = true;
-      try { await continuarFolha(folha.id); folha.reabrir = true; aplicarTrava(); toast("Pronto. Na próxima aula, toque em Iniciar aula: o aluno continua de onde parou."); }
+      try { await continuarFolha(folha.id); folha.reabrir = true; aplicarTrava(); toast("Pronto. Na próxima aula, toque em Iniciar aula: a turma continua de onde parou."); }
       catch (err) { toast(friendlyError(err)); }
       finally { $("btn-continuar").disabled = false; }
     });
     $("btn-concluir").addEventListener("click", async () => {
       if (folha.reabrir || (!folha.concluida && folha.preparada)) {
         $("btn-concluir").disabled = true;
-        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false, reabrir: false, concluida: false, liberado_ate: null }); aplicarTrava(); toast("Aula iniciada: o aluno já vê o Board."); avisarSite("iniciado", { folha: folha.id }); }
+        try { await iniciarFolha(folha.id); Object.assign(folha, { preparada: false, reabrir: false, concluida: false, liberado_ate: null }); aplicarTrava(); toast("Aula iniciada: a turma já vê o Board."); avisarSite("iniciado", { folha: folha.id }); }
         catch (err) { toast(friendlyError(err)); }
         finally { $("btn-concluir").disabled = false; }
         return;
       }
       if (!folha.concluida) return abrirConcluir(false);
-      if (!confirm("Reabrir o Board? O aluno volta a poder escrever e vê todas as páginas.")) return;
+      if (!confirm("Reabrir o Board? A turma volta a poder escrever e vê todas as páginas.")) return;
       $("btn-concluir").disabled = true;
-      try { await concluirFolha(folha.id, false); Object.assign(folha, { concluida: false, liberado_ate: null }); aplicarTrava(); toast("Board reaberto para o aluno."); }
+      try { await concluirFolha(folha.id, false); Object.assign(folha, { concluida: false, liberado_ate: null }); aplicarTrava(); toast("Board reaberto para a turma."); }
       catch (err) { toast(friendlyError(err)); }
       finally { $("btn-concluir").disabled = false; }
     });
@@ -336,7 +402,7 @@ if (p) {
     addEventListener("beforeunload", (e) => { if (gravando || Object.keys(timers).length) { e.preventDefault(); e.returnValue = ""; } });
 
     $("btn-del").addEventListener("click", async () => {
-      if (!confirm(`Excluir o Board de ${folha.aluno_nome || "aluno"}? O que foi feito nele será apagado.`)) return;
+      if (!confirm(`Excluir o Board de ${folha.aluno_nome || "turma"}? O que foi feito nele será apagado.`)) return;
       try { await excluirFolha(folha.id); toast("Board excluído."); setTimeout(() => location.replace($("voltar").href), 600); }
       catch (err) { toast(friendlyError(err)); }
     });

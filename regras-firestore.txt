@@ -275,11 +275,19 @@ service cloud.firestore {
         allow delete: if professor();
       }
 
-      // em que página o aluno está (o professor vê em tempo real)
+      // presenca/aluno: em que página a turma está (o professor vê em tempo real)
+      // presenca/professor: em que página o professor está; durante a aula a turma acompanha
       match /presenca/{quem} {
         allow read: if logado();
-        allow create, update: if logado() && quem == 'aluno'
-          && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'em']);
+        allow create, update: if (quem == 'aluno' && logado()
+            && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'em']))
+          || (quem == 'professor' && professor()
+            && request.resource.data.keys().hasOnly(['pagina', 'ativo', 'guiar', 'em'])
+            && request.resource.data.keys().hasAll(['pagina', 'ativo', 'guiar', 'em'])
+            && request.resource.data.pagina is int
+            && request.resource.data.ativo is bool
+            && request.resource.data.guiar is bool
+            && request.resource.data.em == request.time);
         allow delete: if professor();
       }
     }

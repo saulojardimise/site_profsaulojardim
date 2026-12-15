@@ -11,6 +11,9 @@ export function ligarApresentacao(lousa) {
   let t = null;
   const paginas = () => [...box.querySelectorAll(".lousa-pg")];
   const ativa = () => box.classList.contains("is-apresentacao");
+  // turma acompanhando o professor: só a página dele aparece e a navegação fica travada
+  const seguindo = () => document.body.classList.contains("seguindo");
+  const guia = () => box.querySelector(".lousa-pg.is-guia");
   const irPara = (n, suave = true) => {
     const el = box.querySelector(`.lousa-pg[data-n="${n}"]`);
     if (!el) return;
@@ -22,6 +25,7 @@ export function ligarApresentacao(lousa) {
   };
   // no fim da rolagem, a última página conta como a da tela (ela pode não chegar ao meio)
   const atual = () => {
+    if (seguindo() && guia()) return Number(guia().dataset.n);
     const l = paginas();
     if (ativa() && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) return Number(l[l.length - 1]?.dataset.n);
     // a página "da vez" é a primeira que aparece logo abaixo da barra de ferramentas
@@ -31,6 +35,14 @@ export function ligarApresentacao(lousa) {
   };
   const numero = () => {
     const l = paginas(), n = atual();
+    const total = Number(l[l.length - 1]?.dataset.n) || l.length;
+    if (seguindo()) { // número REAL da página do professor e total real
+      $("pg-ir").value = String(n); $("pg-ir").disabled = true;
+      $("pg-tot").textContent = `/ ${total}`;
+      $("pg-ant").disabled = true; $("pg-prox").disabled = true;
+      return;
+    }
+    $("pg-ir").disabled = false;
     const i = Math.max(0, l.findIndex((x) => Number(x.dataset.n) === n));
     if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.n ?? i + 1);
     $("pg-tot").textContent = `/ ${Number(l[l.length - 1]?.dataset.n) || l.length}`;
@@ -38,6 +50,7 @@ export function ligarApresentacao(lousa) {
     $("pg-prox").disabled = i >= l.length - 1;
   };
   const passo = (d) => {
+    if (seguindo()) return;
     const l = paginas(), n = atual();
     const i = l.findIndex((x) => Number(x.dataset.n) === n);
     const alvo = l[Math.min(Math.max(i + d, 0), l.length - 1)];
@@ -69,6 +82,7 @@ export function ligarApresentacao(lousa) {
     if (e.key === "Escape") { ir.blur(); numero(); return; }
     if (e.key !== "Enter") return;
     e.preventDefault();
+    if (seguindo()) return;
     const l = paginas(), n = parseInt(ir.value, 10);
     const alvo = l.find((x) => Number(x.dataset.n) === n) || (n > 0 ? l[l.length - 1] : null);
     if (alvo) irPara(alvo.dataset.n);
@@ -85,8 +99,12 @@ export function ligarApresentacao(lousa) {
   // Esc do navegador sai da tela cheia: sai do modo apresentação junto
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) sair(); });
   box.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(numero, 80); }, { passive: true });
+  // a página avisa: "vá para a página N" (turma seguindo o professor) e "atualize o número"
+  addEventListener("board:ir", (e) => irPara(e.detail, !seguindo() ? false : true));
+  addEventListener("board:numero", () => numero());
   addEventListener("keydown", (e) => {
     if (!ativa() || e.target.closest?.("input, textarea, [contenteditable]")) return;
+    if (seguindo() && ["ArrowRight", "PageDown", "ArrowDown", "ArrowLeft", "PageUp", "ArrowUp", " "].includes(e.key)) { e.preventDefault(); return; }
     if (["ArrowRight", "PageDown", "ArrowDown"].includes(e.key)) { e.preventDefault(); passo(1); }
     else if (["ArrowLeft", "PageUp", "ArrowUp"].includes(e.key)) { e.preventDefault(); passo(-1); }
     else if (e.key === "Escape") sair();
