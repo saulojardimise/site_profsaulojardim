@@ -652,3 +652,4 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
   .prog-item .interruptor { grid-column: 1 / -1; justify-self: start; }
 }
 .barra-lote + .lista-alunos { margin-top: 16px; }
+.apagar-bloqueado { opacity: .55; }
