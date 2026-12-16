@@ -8,6 +8,7 @@ import { cartaoSimples, G_LOGO } from "./entrada.js";
 
 const PAGINAS = [
   { id: "inicio", rotulo: "Início", href: "prof.html" },
+  { id: "horarios", rotulo: "Quadro de horários", curto: "Horários", href: "prof-horarios.html" },
   { id: "turmas", rotulo: "Turmas e alunos", curto: "Turmas", href: "prof-turmas.html" },
   { id: "aulas", rotulo: "Aulas e materiais", curto: "Aulas", href: "prof-aulas.html" },
   { id: "questoes", rotulo: "Banco de questões", curto: "Questões", href: "prof-questoes.html" },

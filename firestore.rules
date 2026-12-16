@@ -70,7 +70,8 @@ service cloud.firestore {
     match /turmas/{id} {
       allow read: if professor() || institucional();
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['instituicao', 'disciplinaId', 'disciplina', 'nome', 'semestre', 'ativa', 'agenda', 'criado_em'])
+        && request.resource.data.keys().hasOnly(['instituicao', 'disciplinaId', 'disciplina', 'nome', 'semestre', 'ativa', 'agenda', 'programa', 'encerrada_em', 'criado_em'])
+        && textoOpc(request.resource.data, 'programa', 20000)
         && (!('agenda' in request.resource.data) || request.resource.data.agenda is map)
         && texto(request.resource.data.disciplina, 120)
         && texto(request.resource.data.nome, 80)
@@ -121,11 +122,18 @@ service cloud.firestore {
     match /disciplinas/{id} {
       allow read: if logado();
       allow create, update: if professor()
-        && request.resource.data.keys().hasOnly(['nome', 'descricao', 'instituicoes', 'criado_em', 'atualizado_em'])
+        && request.resource.data.keys().hasOnly(['nome', 'descricao', 'programa', 'instituicoes', 'criado_em', 'atualizado_em'])
         && texto(request.resource.data.nome, 120)
         && textoOpc(request.resource.data, 'descricao', 2000)
+        && textoOpc(request.resource.data, 'programa', 20000)
         && listaOpc(request.resource.data, 'instituicoes', 10);
       allow delete: if professor();
+    }
+
+    // ---------- turma encerrada: registro fixo do semestre (disciplina, conteúdo e aulas como estavam) ----------
+    match /historico/{turma} {
+      allow read: if professor() || aprovadoEm(turma);
+      allow write: if professor();
     }
 
     // ---------- frequência: aluno abriu o Board da turma durante a aula ----------

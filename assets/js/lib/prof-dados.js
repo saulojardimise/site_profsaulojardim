@@ -42,7 +42,9 @@ export function salvarTurma(id, t) {
     ativa: t.ativa !== false,
     criado_em: t.criado_em || agoraISO(),
   };
-  // dias e horário da turma (cronograma automático)
+  d.programa = String(t.programa || "").trim().slice(0, 20000); // conteúdo programático (cópia da disciplina)
+  if (t.encerrada_em) d.encerrada_em = String(t.encerrada_em);
+  // dias e horário da turma
   if (t.agenda) {
     const dias = (t.agenda.dias || []).map(String).filter((x) => /^[1-6]$/.test(x)).slice(0, 6);
     const hh = (x) => (/^\d{2}:\d{2}$/.test(x || "") ? x : "");
@@ -51,6 +53,42 @@ export function salvarTurma(id, t) {
   return gravar("turmas", id, d);
 }
 export const apagarTurma = (id) => apagar("turmas", id);
+
+// ---------- turma encerrada: registro fixo do semestre ----------
+// historico/<turma>: { disciplina: {id, nome, descricao}, programa, aulas: [...], encerrada_em }
+// As aulas ficam como estavam (título, materiais, Board da turma, liberada ou não), sem a imagem de capa.
+export async function encerrarTurma(t, { disciplina, aulas, programacao }) {
+  const progDe = (aulaId) => programacao.find((p) => p.turma === t.id && p.aula === aulaId);
+  const agora = agoraISO();
+  const registro = {
+    disciplina: { id: disciplina?.id || t.disciplinaId || "", nome: disciplina?.nome || t.disciplina || "", descricao: disciplina?.descricao || "" },
+    programa: t.programa || disciplina?.programa || "",
+    aulas: aulas.map((a) => {
+      const p = progDe(a.id) || {};
+      return {
+        id: a.id, numero: a.numero ?? 0, titulo: a.titulo || "", descricao: a.descricao || "", cor: a.cor || "marinho",
+        board: a.board ? { material: a.board.material, paginas: a.board.paginas || 0, titulo: a.board.titulo || "" } : null,
+        materiais: (a.materiais || []).map((m) => ({ tipo: m.tipo, titulo: m.titulo || "", url: m.url || "", ...(m.arquivo ? { arquivo: m.arquivo, nome: m.nome || "" } : {}) })),
+        liberada: p.status === "liberada", folha: p.folha || "", folhaMaterial: p.folhaMaterial || "",
+      };
+    }),
+    encerrada_em: agora,
+  };
+  await gravar("historico", t.id, registro);
+  Object.assign(t, { ativa: false, encerrada_em: agora, disciplina: registro.disciplina.nome, programa: registro.programa });
+  await salvarTurma(t.id, t);
+  return registro;
+}
+export async function reabrirTurma(t) {
+  await apagar("historico", t.id).catch(() => {});
+  t.ativa = true; delete t.encerrada_em;
+  await salvarTurma(t.id, t);
+}
+export async function lerHistorico(turma) {
+  const { db, fs } = await fb();
+  const s = await fs.getDoc(fs.doc(db, "historico", turma));
+  return s.exists() ? s.data() : null;
+}
 /** "Introdução à Economia · Turma A · 2027.1" */
 export const rotuloTurma = (t) => (t ? [t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ") : "Turma removida");
 /** "Turma A" quando a disciplina tem mais de uma turma; senão, a própria disciplina. */
@@ -113,6 +151,7 @@ export const listarDisciplinas = async () => (await todos("disciplinas"))
 export function salvarDisciplina(id, d, anterior) {
   return gravar("disciplinas", id, {
     nome: String(d.nome || "").trim().slice(0, 120), descricao: String(d.descricao || "").slice(0, 2000),
+    programa: String(d.programa || "").trim().slice(0, 20000),
     instituicoes: [...new Set((d.instituicoes || []).map((x) => String(x).trim().slice(0, 80)).filter(Boolean))].slice(0, 10),
     criado_em: anterior?.criado_em || agoraISO(), atualizado_em: agoraISO(),
   });

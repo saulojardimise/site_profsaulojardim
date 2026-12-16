@@ -4,9 +4,9 @@
 import { areaProfessor, avisar, confirmarDuasVezes, atualizarContadorSolic, contarSolicitacoes } from "../lib/prof-shell.js";
 import {
   listarDisciplinas, listarBiblioteca, listarProgramacao, salvarProgramacao, listarListas, listarProgresso, notasDaTurma,
-  atividadesDaTurma, idNota, aprovarEm, recusarEm, removerDaTurma, listarAvisos, publicarAviso, apagarAviso, frequenciaDaTurma,
+  atividadesDaTurma, idNota, lerHistorico, aprovarEm, recusarEm, removerDaTurma, listarAvisos, publicarAviso, apagarAviso, frequenciaDaTurma,
 } from "../lib/prof-dados.js";
-import { mesclar, idProgramacao } from "../lib/programacao.js";
+import { mesclar, idProgramacao, linkFolha } from "../lib/programacao.js";
 import { montarEditorAula } from "../lib/editor-aula.js";
 import { montarProgramacao } from "../lib/prog-turma.js";
 import { textoAgenda as diasTexto } from "../lib/agenda.js";
@@ -34,13 +34,19 @@ areaProfessor("turmas", async (ctx, main) => {
     [notas, frequencia] = await Promise.all([notasDaTurma(t.id).catch(() => []), frequenciaDaTurma(t.id).catch(() => [])]);
   };
   await recarregarNotas();
+  // turma encerrada: tudo vem do registro do semestre e não muda mais
+  const hist = t.ativa === false ? await lerHistorico(t.id).catch(() => null) : null;
   const disc = disciplinas.find((d) => d.id === t.disciplinaId) || null;
+  const nomeDisc = hist?.disciplina.nome || t.disciplina || disc?.nome || "";
+  const programa = hist ? hist.programa : t.programa || "";
   const estado = { editando: null };
 
   // ---------- dados derivados ----------
   const aulasDisc = () => biblioteca.filter((a) => disc && a.disciplinaId === disc.id).sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
-  const aulasTurma = () => programacao.filter((p) => p.turma === t.id)
-    .map((p) => { const a = biblioteca.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; }).filter(Boolean);
+  const aulasTurma = () => (hist
+    ? hist.aulas.map((a) => mesclar({ ...a, disciplinaId: hist.disciplina.id, disciplina: hist.disciplina.nome }, { turma: t.id, aula: a.id, status: a.liberada ? "liberada" : "oculta", folha: a.folha, folhaMaterial: a.folhaMaterial }))
+    : programacao.filter((p) => p.turma === t.id)
+      .map((p) => { const a = biblioteca.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; }).filter(Boolean));
   const alunos = () => ctx.alunos.filter((a) => a.aprovadas.includes(t.id)).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
   const pendentes = () => ctx.alunos.filter((a) => !a.bloqueado && a.pendentes.includes(t.id));
   const atividades = () => atividadesDaTurma(t.id, aulasTurma(), listas);
@@ -67,14 +73,18 @@ areaProfessor("turmas", async (ctx, main) => {
     main.innerHTML = `
       <p style="margin-bottom:12px"><a class="btn btn-gelo btn-pequeno" href="prof-turmas.html">${icone("voltar")}Turmas e alunos</a></p>
       <div class="saudacao cab-turma"><div>
-          <h1>${esc(disc?.nome || t.disciplina)}</h1>
-          <p class="insts-disc"><span class="tag-inst">${esc(t.instituicao || "—")}</span>${t.nome ? `<span class="tag-inst">${esc(t.nome)}</span>` : ""}${t.semestre ? `<span class="tag-inst">${esc(t.semestre)}</span>` : ""}<span class="selo ${t.ativa === false ? "selo-atraso" : "selo-ok"}">${t.ativa === false ? "Encerrada" : "Aberta"}</span></p>
-          <p>${alunos().length} ${alunos().length === 1 ? "aluno" : "alunos"} · ${lib} de ${aulasDisc().length} aulas liberadas${t.agenda?.dias?.length ? ` · ${esc(diasTexto(t.agenda))}` : ""}</p>
+          <h1>${esc(nomeDisc)}</h1>
+          <p class="insts-disc"><span class="tag-inst">${esc(t.instituicao || "—")}</span>${t.nome ? `<span class="tag-inst">${esc(t.nome)}</span>` : ""}${t.semestre ? `<span class="tag-inst">${esc(t.semestre)}</span>` : ""}<span class="selo ${t.ativa === false ? "selo-cinza" : "selo-ok"}">${t.ativa === false ? `Encerrada${t.encerrada_em ? ` em ${esc(new Date(t.encerrada_em).toLocaleDateString("pt-BR"))}` : ""}` : "Aberta"}</span></p>
+          <p>${alunos().length} ${alunos().length === 1 ? "aluno" : "alunos"} · ${lib} de ${hist ? hist.aulas.length : aulasDisc().length} aulas liberadas${t.agenda?.dias?.length ? ` · ${esc(diasTexto(t.agenda))}` : ""}</p>
         </div>
         <div class="acoes" style="margin:0">
           <button class="btn btn-gelo btn-pequeno" type="button" id="exportar">${icone("download")}Exportar planilha</button>
         </div></div>
-      ${disc ? "" : `<section class="cartao aviso-caixa"><p><strong>Esta turma não está ligada a uma disciplina da biblioteca.</strong> Em <a href="prof-turmas.html#turmas">Turmas e alunos</a>, toque em Editar nesta turma e escolha a disciplina.</p></section>`}
+      ${hist ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada.</strong> A disciplina, o conteúdo programático e as aulas estão registrados como estavam no fim do semestre: mudanças na biblioteca não afetam esta turma.</p></section>`
+        : t.ativa === false ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada antes do registro do semestre.</strong> Para guardar o registro, reabra e encerre de novo em Turmas e alunos.</p></section>` : ""}
+      <details class="cartao bloco-programa"${programa ? "" : " open"}><summary>Conteúdo programático</summary>
+        ${programa ? `<div class="programa-texto">${esc(programa)}</div>` : `<p class="legenda" style="margin-top:12px">Ainda não informado.${hist ? "" : " Edite a turma em Turmas e alunos para incluir."}</p>`}</details>
+      ${disc || hist ? "" : `<section class="cartao aviso-caixa"><p><strong>Esta turma não está ligada a uma disciplina da biblioteca.</strong> Em <a href="prof-turmas.html#turmas">Turmas e alunos</a>, toque em Editar nesta turma e escolha a disciplina.</p></section>`}
       <div class="abas-int" role="tablist" aria-label="Seções da turma">
         ${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}"${a.id === aba ? ' aria-current="page"' : ""}>${a.rotulo}${a.id === "alunos" && nPend ? ` <span class="contador">${nPend}</span>` : ""}</a>`).join("")}
       </div>
@@ -87,6 +97,19 @@ areaProfessor("turmas", async (ctx, main) => {
 
   // =================== AULAS ===================
   function abaAulas(el) {
+    if (hist) { // encerrada: só leitura
+      el.innerHTML = hist.aulas.length ? `<ul class="lista-alunos">${hist.aulas.map((a) => `<li class="cartao prog-item${a.liberada ? " liberada" : ""}">
+          <span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>
+          <div class="prog-corpo"><p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
+            <p class="legenda">${a.liberada ? "Foi liberada para a turma" : "Não foi liberada"}${a.materiais.length ? ` · ${a.materiais.length} ${a.materiais.length === 1 ? "material" : "materiais"}` : ""}</p>
+            <div class="prog-botoes">
+              ${a.folha ? `<a class="btn btn-gelo btn-pequeno" href="${esc(linkFolha(a.folha))}" target="_blank" rel="noopener">${icone("play")}Board da turma</a>` : ""}
+              <a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}&t=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${icone("olho")}Ver como aluno</a>
+            </div></div>
+          <span class="selo ${a.liberada ? "selo-ok" : "selo-cinza"}">${a.liberada ? "Liberada" : "Oculta"}</span>
+        </li>`).join("")}</ul>` : '<section class="cartao"><p class="vazio">Nenhuma aula registrada.</p></section>';
+      return;
+    }
     if (!disc) { el.innerHTML = '<section class="cartao"><p class="vazio">Ligue a turma a uma disciplina para montar as aulas.</p></section>'; return; }
     el.innerHTML = `
       <div class="barra-nova"><button class="btn btn-principal" type="button" id="nova-aula">${icone("novo")}Nova aula</button></div>
@@ -240,7 +263,7 @@ areaProfessor("turmas", async (ctx, main) => {
     const link = document.createElement("a");
     const slug = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
     link.href = URL.createObjectURL(blob);
-    link.download = `turma-${slug(t.instituicao)}-${slug(disc?.nome || t.disciplina)}${t.nome ? `-${slug(t.nome)}` : ""}-${slug(t.semestre)}.csv`;
+    link.download = `turma-${slug(t.instituicao)}-${slug(nomeDisc)}${t.nome ? `-${slug(t.nome)}` : ""}-${slug(t.semestre)}.csv`;
     document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
     avisar("Planilha baixada. Abre no Excel e no Google Planilhas.");
   }

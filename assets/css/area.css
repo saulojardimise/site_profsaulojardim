@@ -655,3 +655,37 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .apagar-bloqueado { opacity: .55; }
 .zona-perigo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 24px; padding: 16px; border: 1px solid #F3C9C4; border-radius: 14px; background: #FFF7F6; }
 .zona-perigo .legenda { max-width: 60ch; }
+.link-botao { border: 0; background: none; padding: 0; color: var(--cobalto); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.programa-texto { white-space: pre-wrap; line-height: 1.6; color: var(--texto); margin-top: 12px; }
+.bloco-programa > summary { cursor: pointer; font-weight: 700; color: var(--cobalto); }
+
+/* quadro de horários */
+.quadro-horarios { padding: 16px; overflow-x: auto; }
+.hor-grade { display: grid; grid-template-columns: 52px repeat(6, minmax(120px, 1fr)); grid-template-rows: auto var(--altura); min-width: 780px; }
+.hor-cab { padding: 8px 6px 10px; text-align: center; font-weight: 800; color: var(--cobalto-esc); border-bottom: 1px solid var(--linha); }
+.hor-cab.hoje { color: var(--cobalto); }
+.hor-cab.hoje::after { content: ""; display: block; width: 28px; height: 3px; margin: 4px auto 0; border-radius: 2px; background: var(--cobalto); }
+.hor-horas { position: relative; grid-column: 1; }
+.hor-horas span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--texto-3); }
+.hor-horas span:first-child { transform: none; }
+.hor-dia { position: relative; border-left: 1px solid var(--linha); background-image: linear-gradient(to bottom, var(--linha) 1px, transparent 1px); }
+.hor-dia.hoje { background-color: #F5F9FF; }
+.hor-bloco { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 10px; overflow: hidden; text-decoration: none; font-size: 13px; line-height: 1.25;
+  background: #E8F0FF; color: var(--cobalto-esc); border-left: 4px solid var(--cobalto); box-shadow: 0 1px 2px rgba(11, 31, 69, .08); }
+.hor-bloco:hover, .hor-bloco:focus-visible { box-shadow: 0 4px 14px rgba(11, 31, 69, .18); z-index: 2; }
+.hor-bloco strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hor-bloco span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto-2); }
+.hor-bloco .hor-hora { font-weight: 700; color: inherit; }
+.hor-bloco.inst-uff { background: #E8F0FF; border-left-color: #0A5CFF; }
+.hor-bloco.inst-uenf { background: #E7F7EF; border-left-color: #12805C; color: #0B4F3A; }
+.hor-bloco.inst-isecensa { background: #FFF2E3; border-left-color: #D97706; color: #7A3E00; }
+.hor-bloco.inst-outra { background: #F1EDFB; border-left-color: #6D4BD0; color: #3B2780; }
+.hor-bloco.encerrada { opacity: .55; }
+.hor-lista { display: none; }
+.hor-lista-dia + .hor-lista-dia { margin-top: 18px; }
+.hor-lista-dia h2 { font-size: 18px; margin-bottom: 8px; }
+.hor-lista ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hor-lista a { display: flex; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--gelo); text-decoration: none; color: inherit; }
+.hor-lista .hor-hora { min-width: 84px; font-weight: 800; color: var(--cobalto); }
+.hor-lista small { display: block; color: var(--texto-3); }
+@media (max-width: 760px) { .quadro-horarios { display: none; } .hor-lista { display: block; } }

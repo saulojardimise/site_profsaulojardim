@@ -36,6 +36,9 @@ areaAluno("aulas", async (ctx, main) => {
         </div>
       </article>`;
     }).join("")}</div>` : '<section class="cartao"><p class="vazio">Ainda não há aulas publicadas nas suas disciplinas.</p></section>'}
+    ${ctx.turmas.filter((t) => ctx.aluno.aprovadas.includes(t.id) && t.programa).map((t) => `<details class="cartao bloco-programa">
+      <summary>Conteúdo programático · ${esc(t.disciplina || t.nome)}${ctx.turmas.length > 1 && t.nome ? ` (${esc(t.nome)})` : ""}</summary>
+      <div class="programa-texto">${esc(t.programa)}</div></details>`).join("")}
     <section class="cartao" aria-labelledby="t-disc">
       <h2 id="t-disc">Minhas disciplinas</h2>
       <div id="pedir-disc"><p class="legenda">Carregando…</p></div>

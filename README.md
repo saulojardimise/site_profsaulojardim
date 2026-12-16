@@ -62,6 +62,12 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, *
 - **Avisos:** publica e mostra os avisos desta turma.
 - **Exportar planilha:** CSV com alunos, presença, aulas vistas, atividades e notas.
 
+**Conteúdo programático:** cada disciplina tem o seu (obrigatório em Aulas e materiais → Nova/Editar disciplina). Ao criar a turma ele é copiado para ela (dá para ajustar só naquela turma ou "Copiar de novo da disciplina") e aparece para os alunos em Minhas aulas.
+
+**Encerrar turma (fim do semestre):** grava `historico/<turma>` com o nome da disciplina, o conteúdo programático e as aulas (título, materiais, Board da turma, liberada ou não) como estão naquele momento. Depois disso, mudar a disciplina ou a biblioteca não afeta a turma encerrada: professor e alunos veem o registro. Turma encerrada não se edita; "Reabrir" apaga o registro e volta a seguir a biblioteca.
+
+**Quadro de horários** (menu): a semana com as turmas em andamento, a partir dos dias e horários de cada turma; avisa quando dois horários se chocam. No celular vira uma lista por dia.
+
 **Banco de questões → Importar JSON:** cole o JSON ou escolha um arquivo. Aceita uma lista ou `{ "questoes": [ … ] }`. Campos: `enunciado`, `alternativas` (lista ou `{ "A": …, "B": … }`, até 5), `correta` (letra A–E, número a partir de 0 ou o texto da alternativa), `resolucao`, `disciplina`, `tema`, `dificuldade` (facil, media, dificil), `tipo` (multipla ou discursiva; sem alternativas vira discursiva). Há um botão **Baixar modelo**. Antes de gravar aparece a prévia com o que entra e o que tem problema.
 
 **Listas:** as questões vêm do banco; o aluno vê a lista sem as respostas, e o gabarito (com a resolução) abre sozinho na data de liberação. O envio de respostas pelo site fica para a próxima etapa: por enquanto o aluno marca "entregue" e o professor lança nota e feedback em Entregas e correções.

@@ -106,13 +106,18 @@ export async function lerTurmas(ids) {
 
 // ---------- aulas das disciplinas do aluno (publicadas) ----------
 export async function aulasDasTurmas(ids) {
+  ids = [...ids];
   if (!ids.length) return [];
   const { db, fs } = await fb();
+  // turma encerrada: as aulas vêm do registro do semestre (não mudam mais)
+  const hist = await Promise.all(ids.map((id) => fs.getDoc(fs.doc(db, "historico", id)).then((s) => (s.exists() ? s.data() : null)).catch(() => null)));
+  const fixas = hist.flatMap((h, i) => (h ? h.aulas.filter((a) => a.liberada).map((a) => mesclar({ ...a, disciplinaId: h.disciplina.id, disciplina: h.disciplina.nome },
+    { turma: ids[i], aula: a.id, status: "liberada", folha: a.folha, folhaMaterial: a.folhaMaterial })) : []));
+  ids = ids.filter((_, i) => !hist[i]);
   const col = fs.collection(db, "programacao");
   const progs = (await Promise.all(ids.map((id) => fs.getDocs(fs.query(col, fs.where("turma", "==", id), fs.where("status", "==", "liberada"))).then(lista).catch((e) => { console.error(e); return []; })))).flat();
   const aulas = await lerAulasBiblioteca([...new Set(progs.map((p) => p.aula))]);
-  return progs.map((p) => { const a = aulas.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; })
-    .filter(Boolean)
+  return [...fixas, ...progs.map((p) => { const a = aulas.find((x) => x.id === p.aula); return a ? mesclar(a, p) : null; }).filter(Boolean)]
     .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
 }
 

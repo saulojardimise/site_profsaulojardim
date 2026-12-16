@@ -1,7 +1,7 @@
 // prof-turmas.html: Turmas e alunos, em quatro abas (#turmas, #alunos, #solicitacoes, #precadastros).
 import { areaProfessor, avisar, confirmarDuasVezes, atualizarContadorSolic, contarSolicitacoes } from "../lib/prof-shell.js";
 import {
-  salvarTurma, apagarTurma, rotuloTurma, listarDisciplinas, salvarDisciplina, INSTITUICOES, instDaDisciplina, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
+  salvarTurma, apagarTurma, encerrarTurma, reabrirTurma, listarBiblioteca, listarProgramacao, rotuloTurma, listarDisciplinas, salvarDisciplina, INSTITUICOES, instDaDisciplina, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
   listarPrecadastros, preCadastrar, apagarPrecadastro,
 } from "../lib/prof-dados.js";
 import { emailInstitucional, listaDominios } from "../lib/auth.js";
@@ -71,10 +71,12 @@ areaProfessor("turmas", async (ctx, main) => {
                 <label class="hora-dia"><span class="sr-only">Fim na ${nome}</span><input type="time" name="fim-${v}" value="${esc(h.fim || "")}"${on ? "" : " disabled"}></label>
               </div>`; }).join("")}</div>
           </fieldset>
+          <label class="campo"><span>Conteúdo programático desta turma</span>
+            <textarea name="programa" rows="7" maxlength="20000" placeholder="Escolha a disciplina: o conteúdo dela vem para cá.">${esc(t?.programa || "")}</textarea>
+            <small class="ajuda">Vem da disciplina e fica visível para os alunos da turma. Pode ajustar só para esta turma. <button type="button" class="link-botao" id="recopiar-prog">Copiar de novo da disciplina</button></small></label>
           <label class="campo"><span>Semestre</span><input name="semestre" maxlength="20" value="${esc(t?.semestre || "")}" placeholder="2027.1"></label>
           <label class="check check-simples"><input type="checkbox" name="varias"${t?.nome ? " checked" : ""}><span>Esta disciplina tem mais de uma turma neste semestre</span></label>
           <label class="campo" id="campo-nome"${t?.nome ? "" : " hidden"}><span>Nome desta turma</span><input name="nome" maxlength="80" value="${esc(t?.nome || "")}" placeholder="Turma A, Noite, Manhã…"></label>
-          <label class="check check-simples"><input type="checkbox" name="ativa"${t?.ativa === false ? "" : " checked"}><span>Aberta: aparece para os alunos pedirem acesso</span></label>
           <p class="erro" id="erro" role="alert" hidden></p>
           <div class="acoes" style="margin:0">
             <button class="btn btn-principal" type="submit">${t ? "Salvar alterações" : "Criar turma"}</button>
@@ -98,11 +100,11 @@ areaProfessor("turmas", async (ctx, main) => {
                 <p class="legenda">${esc([x.nome, x.semestre].filter(Boolean).join(" · ") || "Turma única")} · ${conta(x.id, "aprovadas")} ${conta(x.id, "aprovadas") === 1 ? "aluno" : "alunos"}${conta(x.id, "pendentes") ? ` · ${conta(x.id, "pendentes")} aguardando` : ""}</p>
                 ${x.agenda?.dias?.length ? `<p class="legenda">${icone("calendario")} ${esc(textoAgenda(x.agenda))}</p>` : '<p class="legenda aviso-disc">⚠ Sem dias e horários: toque em Editar para informar.</p>'}
               </div>
-              <span class="selo ${x.ativa === false ? "selo-cinza" : "selo-ok"}">${x.ativa === false ? "Encerrada" : "Aberta"}</span>
+              <span class="selo ${x.ativa === false ? "selo-cinza" : "selo-ok"}">${x.ativa === false ? `Encerrada${x.encerrada_em ? ` em ${esc(new Date(x.encerrada_em).toLocaleDateString("pt-BR"))}` : ""}` : "Aberta"}</span>
               <div class="tl-acoes">
                 <a class="btn btn-principal btn-pequeno" href="prof-turma.html?id=${encodeURIComponent(x.id)}">Abrir turma</a>
-                <button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(x.id)}">${icone("lapis")}Editar</button>
-                <button class="btn btn-gelo btn-pequeno" type="button" data-abrir="${esc(x.id)}">${x.ativa === false ? "Reabrir" : "Encerrar"}</button>
+                ${x.ativa === false ? "" : `<button class="btn btn-gelo btn-pequeno" type="button" data-editar="${esc(x.id)}">${icone("lapis")}Editar</button>`}
+                ${x.ativa === false ? `<button class="btn btn-gelo btn-pequeno" type="button" data-reabrir="${esc(x.id)}">Reabrir</button>` : `<button class="btn btn-gelo btn-pequeno" type="button" data-encerrar="${esc(x.id)}">Encerrar</button>`}
               </div>
             </li>`).join("")}</ul>
         </section>`).join("") : '<section class="cartao"><p class="vazio">Nenhuma turma ainda. Crie a primeira acima.</p></section>'}`;
@@ -135,6 +137,18 @@ areaProfessor("turmas", async (ctx, main) => {
     }));
     f.outra.addEventListener("input", pintarDisciplinas);
     pintarDisciplinas();
+    // conteúdo programático: vem da disciplina escolhida (sem apagar o que já foi ajustado)
+    let progCopiado = t ? null : "";
+    const copiarPrograma = (forcar) => {
+      const dd = discDe(f.disciplinaId.value);
+      if (!dd) return;
+      if (forcar || !f.programa.value.trim() || f.programa.value === progCopiado) { f.programa.value = dd.programa || ""; progCopiado = f.programa.value; }
+    };
+    f.disciplinaId.addEventListener("change", () => copiarPrograma(false));
+    el.querySelector("#recopiar-prog").addEventListener("click", () => {
+      if (!discDe(f.disciplinaId.value)) { avisar("Escolha a disciplina primeiro.", "erro"); return; }
+      copiarPrograma(true); avisar("Conteúdo copiado da disciplina.");
+    });
     f.varias.addEventListener("change", () => { el.querySelector("#campo-nome").hidden = !f.varias.checked; if (f.varias.checked) f.nome.focus(); });
     el.querySelector("#cancelar")?.addEventListener("click", () => { estado.editando = null; estado.novaTurma = false; desenhar(); });
     el.querySelector("#abrir-nova-turma")?.addEventListener("click", () => { estado.novaTurma = true; desenhar(); main.querySelector("[name=instituicao]")?.focus(); });
@@ -150,6 +164,7 @@ areaProfessor("turmas", async (ctx, main) => {
       if (semHora) { erro.textContent = "Informe o horário de início e de fim de cada dia marcado."; erro.hidden = false; f[`ini-${semHora}`].focus(); return; }
       const ruim = dias.find((v) => f[`fim-${v}`].value <= f[`ini-${v}`].value);
       if (ruim) { erro.textContent = "O fim da aula precisa ser depois do início."; erro.hidden = false; f[`fim-${ruim}`].focus(); return; }
+      if (f.programa.value.trim().length < 10) { erro.textContent = dd.programa ? "Escreva o conteúdo programático da turma." : "A disciplina ainda não tem conteúdo programático: escreva aqui ou cadastre em Aulas e materiais → Editar disciplina."; erro.hidden = false; f.programa.focus(); return; }
       const agenda = { dias, horarios: Object.fromEntries(dias.map((v) => [v, { ini: f[`ini-${v}`].value, fim: f[`fim-${v}`].value }])) };
       if (f.varias.checked && !f.nome.value.trim()) { erro.textContent = "Dê um nome a esta turma (ex.: Turma A) ou desmarque a opção."; erro.hidden = false; f.nome.focus(); return; }
       const discNome = dd.nome;
@@ -159,7 +174,7 @@ areaProfessor("turmas", async (ctx, main) => {
         dd.instituicoes = [...new Set([...insts, instituicao])];
         await salvarDisciplina(dd.id, dd, dd).catch((e) => console.error(e));
       }
-      const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: f.ativa.checked, agenda, criado_em: t?.criado_em };
+      const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: t ? t.ativa !== false : true, agenda, programa: f.programa.value, criado_em: t?.criado_em };
       try {
         const id = await salvarTurma(t?.id, dados);
         const salva = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
@@ -168,11 +183,20 @@ areaProfessor("turmas", async (ctx, main) => {
       } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar. Tente de novo."; erro.hidden = false; }
     });
     el.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => { estado.editando = b.dataset.editar; desenhar(); main.querySelector("#t-form-turma").scrollIntoView({ behavior: "smooth" }); }));
-    el.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", async () => {
-      const x = ctx.turmas.find((y) => y.id === b.dataset.abrir);
-      try { await salvarTurma(x.id, { ...x, ativa: x.ativa === false }); x.ativa = x.ativa === false; desenhar(); }
-      catch (e) { console.error(e); avisar("Não foi possível salvar.", "erro"); }
-    }));
+    // encerrar: guarda o registro do semestre (disciplina, conteúdo e aulas como estão hoje)
+    el.querySelectorAll("[data-encerrar]").forEach((b) => confirmarDuasVezes(b, async () => {
+      const x = ctx.turmas.find((y) => y.id === b.dataset.encerrar);
+      const [biblioteca, programacao] = await Promise.all([listarBiblioteca(), listarProgramacao()]);
+      const dd = discDe(x.disciplinaId);
+      const aulas = biblioteca.filter((a) => dd && a.disciplinaId === dd.id).sort((a, c) => (a.numero ?? 0) - (c.numero ?? 0));
+      await encerrarTurma(x, { disciplina: dd, aulas, programacao });
+      avisar("Turma encerrada. A disciplina, o conteúdo e as aulas ficaram registrados como estavam."); desenhar();
+    }, "Toque de novo para encerrar"));
+    el.querySelectorAll("[data-reabrir]").forEach((b) => confirmarDuasVezes(b, async () => {
+      const x = ctx.turmas.find((y) => y.id === b.dataset.reabrir);
+      await reabrirTurma(x);
+      avisar("Turma reaberta: volta a seguir a biblioteca da disciplina."); desenhar();
+    }, "Toque de novo para reabrir"));
     el.querySelectorAll("[data-apagar]").forEach((b) => confirmarDuasVezes(b, async () => {
       await apagarTurma(b.dataset.apagar);
       ctx.turmas.splice(ctx.turmas.findIndex((y) => y.id === b.dataset.apagar), 1);

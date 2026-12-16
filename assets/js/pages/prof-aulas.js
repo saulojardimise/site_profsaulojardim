@@ -41,6 +41,7 @@ areaProfessor("aulas", async (ctx, main) => {
       </section>
       ${d ? `
         <div class="saudacao cab-disc"><div><h2 class="titulo-sec">${esc(d.nome)}</h2>
+          ${d.programa ? "" : '<p class="legenda aviso-disc">⚠ Sem conteúdo programático: toque em Editar disciplina.</p>'}
           <p class="insts-disc">${instDaDisciplina(d, ctx.turmas).length ? instDaDisciplina(d, ctx.turmas).map((i) => `<span class="tag-inst">${esc(i)}</span>`).join("") : '<span class="legenda">Nenhuma instituição marcada</span>'}</p>
           <p>${aulasDa(d.id).length} ${aulasDa(d.id).length === 1 ? "aula" : "aulas"}${turmasDa(d.id).length ? ` · turmas: ${turmasDa(d.id).map((t) => `<a href="prof-turma.html?id=${encodeURIComponent(t.id)}">${esc([t.instituicao, t.nome, t.semestre].filter(Boolean).join(" "))}</a>`).join(", ")}` : " · nenhuma turma usa ainda"}</p></div>
           <div class="acoes" style="margin:0">
@@ -93,6 +94,9 @@ areaProfessor("aulas", async (ctx, main) => {
         <label class="campo"><span>${d ? "Nome da disciplina" : "Nova disciplina"}</span><input name="nome" maxlength="120" value="${esc(d?.nome || "")}" placeholder="Introdução à Economia" required></label>
         <label class="campo"><span>Descrição <em class="opcional">(opcional)</em></span><input name="descricao" maxlength="2000" value="${esc(d?.descricao || "")}"></label>
       </div>
+      <label class="campo"><span>Conteúdo programático</span>
+        <textarea name="programa" rows="8" maxlength="20000" placeholder="Unidade 1 — …&#10;Unidade 2 — …&#10;Bibliografia: …">${esc(d?.programa || "")}</textarea>
+        <small class="ajuda">Vai para cada turma nova desta disciplina e fica visível para os alunos. Turma encerrada guarda o conteúdo como estava.</small></label>
       <fieldset class="campo grupo-inst"><legend>Onde é lecionada <em class="opcional">(marque uma ou mais)</em></legend>
         <div class="opcoes-inst">${[...new Set([...INSTITUICOES, ...instDaDisciplina(d, ctx.turmas)])].map((i) => `<label class="check check-simples"><input type="checkbox" name="inst" value="${esc(i)}"${instDaDisciplina(d, ctx.turmas).includes(i) ? " checked" : ""}><span>${esc(i)}</span></label>`).join("")}</div>
       </fieldset>
@@ -109,14 +113,17 @@ areaProfessor("aulas", async (ctx, main) => {
       if (nome.length < 2) { erro.textContent = "Dê um nome à disciplina."; erro.hidden = false; return; }
       const instituicoes = [...f.querySelectorAll("[name=inst]:checked")].map((c) => c.value);
       if (!instituicoes.length) { erro.textContent = "Marque pelo menos uma instituição."; erro.hidden = false; return; }
+      const programa = f.programa.value.trim();
+      if (programa.length < 10) { erro.textContent = "Escreva o conteúdo programático da disciplina."; erro.hidden = false; f.programa.focus(); return; }
       const ant = estado.editDisc ? discDe(estado.editDisc) : null;
       try {
-        const id = await salvarDisciplina(ant?.id, { nome, descricao: f.descricao.value, instituicoes }, ant);
+        const dados = { nome, descricao: f.descricao.value, programa, instituicoes };
+        const id = await salvarDisciplina(ant?.id, dados, ant);
         if (ant) {
-          Object.assign(ant, { nome, descricao: f.descricao.value, instituicoes });
-          // turmas guardam o nome da disciplina: atualiza
-          for (const t of turmasDa(ant.id)) { t.disciplina = nome; await salvarTurma(t.id, t).catch(() => {}); }
-        } else disciplinas.push({ id, nome, descricao: f.descricao.value, instituicoes });
+          Object.assign(ant, dados);
+          // turmas em andamento guardam o nome da disciplina: atualiza (as encerradas ficam como estavam)
+          for (const t of turmasDa(ant.id).filter((x) => x.ativa !== false)) { t.disciplina = nome; await salvarTurma(t.id, t).catch(() => {}); }
+        } else disciplinas.push({ id, ...dados });
         disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
         estado.disc = id; estado.novaDisc = false; estado.editDisc = null;
         avisar(ant ? "Disciplina atualizada." : "Disciplina criada."); desenhar();

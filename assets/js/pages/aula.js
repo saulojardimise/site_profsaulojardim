@@ -16,19 +16,27 @@ carregar().catch((e) => {
 async function carregar() {
   if (!id || modoDemo) { el.innerHTML = vazio("Aula não encontrada."); return; }
   const { db, fs } = await fb();
+  const turma = new URLSearchParams(location.search).get("t") || "";
+  // turma encerrada: a aula como ficou registrada no fim do semestre
+  let hist = null;
+  if (turma) { try { const h = await fs.getDoc(fs.doc(db, "historico", turma)); hist = h.exists() ? h.data() : null; } catch { hist = null; } }
+  const fixa = hist?.aulas.find((x) => x.id === id);
+  if (fixa) return mostrar(mesclar({ ...fixa, disciplinaId: hist.disciplina.id, disciplina: hist.disciplina.nome }, { turma, aula: id, status: fixa.liberada ? "liberada" : "oculta", folha: fixa.folha, folhaMaterial: fixa.folhaMaterial }));
   let doc;
   try { doc = await fs.getDoc(fs.doc(db, "aulas", id)); }
   catch (e) { if (e?.code === "permission-denied") { el.innerHTML = vazio("Esta aula ainda não foi liberada."); return; } throw e; }
   if (!doc.exists()) { el.innerHTML = vazio("Aula não encontrada."); return; }
   const base = { id: doc.id, ...doc.data() };
-  // programação da turma (data, prazos e o Board da turma); sem turma, mostra a aula da biblioteca
-  const turma = new URLSearchParams(location.search).get("t") || "";
+  // programação da turma (o Board da turma); sem turma, mostra a aula da biblioteca
   let prog = null;
   if (turma) {
     try { const p = await fs.getDoc(fs.doc(db, "programacao", idProgramacao(turma, id))); prog = p.exists() ? p.data() : null; }
     catch { prog = null; }
   }
-  const a = base.disciplinaId ? mesclar(base, prog) : base;
+  return mostrar(base.disciplinaId ? mesclar(base, prog) : base);
+}
+
+function mostrar(a) {
   document.title = `Aula ${a.numero ?? ""} · ${a.titulo} · Prof. Saulo Jardim`;
 
   const boards = (a.materiais || []).filter((m) => m?.tipo === "board" && ehBoard(m.url));
