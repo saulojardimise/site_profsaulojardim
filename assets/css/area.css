@@ -668,6 +668,8 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .hor-horas { position: relative; grid-column: 1; }
 .hor-horas span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--texto-3); }
 .hor-horas span:first-child { transform: none; }
+.hor-horas span:last-child { transform: translateY(-100%); }
+.hor-dia { border-bottom: 1px solid var(--linha); }
 .hor-dia { position: relative; border-left: 1px solid var(--linha); background-image: linear-gradient(to bottom, var(--linha) 1px, transparent 1px); }
 .hor-dia.hoje { background-color: #F5F9FF; }
 .hor-bloco { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 10px; overflow: hidden; text-decoration: none; font-size: 13px; line-height: 1.25;

@@ -20,7 +20,7 @@ areaProfessor("horarios", async (ctx, main) => {
     })).filter(Boolean);
     const semHorario = turmas.filter((t) => !t.agenda?.dias?.length);
     const ini = Math.min(7 * 60, ...blocos.map((b) => Math.floor(b.ini / 60) * 60));
-    const fim = Math.max(22 * 60, ...blocos.map((b) => Math.ceil(b.fim / 60) * 60));
+    const fim = Math.max(23 * 60, ...blocos.map((b) => Math.ceil(b.fim / 60) * 60));
     const horas = []; for (let m = ini; m < fim; m += 60) horas.push(m);
     const hoje = String(new Date().getDay());
     // choques: blocos do mesmo dia que se sobrepõem ficam lado a lado
@@ -49,7 +49,7 @@ areaProfessor("horarios", async (ctx, main) => {
         <div class="hor-grade" style="--altura:${horas.length * PX_HORA}px">
           <div class="hor-cab hor-canto"></div>
           ${DIAS.map(([d, c]) => `<div class="hor-cab${d === hoje ? " hoje" : ""}">${c}</div>`).join("")}
-          <div class="hor-horas">${horas.map((m) => `<span style="top:${((m - ini) / 60) * PX_HORA}px">${fmt(m)}</span>`).join("")}</div>
+          <div class="hor-horas">${[...horas, fim].map((m) => `<span style="top:${((m - ini) / 60) * PX_HORA}px">${fmt(m)}</span>`).join("")}</div>
           ${DIAS.map(([d]) => `<div class="hor-dia${d === hoje ? " hoje" : ""}" style="background-size:100% ${PX_HORA}px">${porDia[d].map(bloco).join("")}</div>`).join("")}
         </div>
       </section>
