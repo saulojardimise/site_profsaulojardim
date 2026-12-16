@@ -3,7 +3,7 @@
 // #atividades (atividades, entregas e notas) e #avisos. Exporta a planilha da turma (CSV).
 import { areaProfessor, avisar, confirmarDuasVezes, atualizarContadorSolic, contarSolicitacoes } from "../lib/prof-shell.js";
 import {
-  listarDisciplinas, listarBiblioteca, listarProgramacao, salvarProgramacao, listarListas, listarProgresso, notasDaTurma,
+  listarDisciplinas, salvarTurma, listarBiblioteca, listarProgramacao, salvarProgramacao, listarListas, listarProgresso, notasDaTurma,
   atividadesDaTurma, idNota, lerHistorico, aprovarEm, recusarEm, removerDaTurma, listarAvisos, publicarAviso, apagarAviso, frequenciaDaTurma,
 } from "../lib/prof-dados.js";
 import { mesclar, idProgramacao, linkFolha } from "../lib/programacao.js";
@@ -38,7 +38,12 @@ areaProfessor("turmas", async (ctx, main) => {
   const hist = t.ativa === false ? await lerHistorico(t.id).catch(() => null) : null;
   const disc = disciplinas.find((d) => d.id === t.disciplinaId) || null;
   const nomeDisc = hist?.disciplina.nome || t.disciplina || disc?.nome || "";
-  const programa = hist ? hist.programa : t.programa || "";
+  let programa = hist ? hist.programa : t.programa || "";
+  // turma em andamento sem conteúdo: traz o da disciplina
+  if (!hist && t.ativa !== false && !programa.trim() && disc?.programa) {
+    try { t.programa = disc.programa; await salvarTurma(t.id, t); programa = t.programa; setTimeout(() => avisar("Conteúdo programático copiado da disciplina."), 300); }
+    catch (e) { console.error(e); t.programa = ""; }
+  }
   const estado = { editando: null };
 
   // ---------- dados derivados ----------
@@ -83,13 +88,19 @@ areaProfessor("turmas", async (ctx, main) => {
       ${hist ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada.</strong> A disciplina, o conteúdo programático e as aulas estão registrados como estavam no fim do semestre: mudanças na biblioteca não afetam esta turma.</p></section>`
         : t.ativa === false ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada antes do registro do semestre.</strong> Para guardar o registro, reabra e encerre de novo em Turmas e alunos.</p></section>` : ""}
       <details class="cartao bloco-programa"${programa ? "" : " open"}><summary>Conteúdo programático</summary>
-        ${programa ? `<div class="programa-texto">${esc(programa)}</div>` : `<p class="legenda" style="margin-top:12px">Ainda não informado.${hist ? "" : " Edite a turma em Turmas e alunos para incluir."}</p>`}</details>
+        ${programa ? `<div class="programa-texto">${esc(programa)}</div>` : `<p class="legenda" style="margin-top:12px">Ainda não informado.${hist ? "" : disc ? " Escreva o conteúdo da disciplina em Aulas e materiais → Editar disciplina." : ""}</p>`}
+        ${!hist && t.ativa !== false && disc?.programa && disc.programa !== programa ? `<p style="margin-top:12px"><button class="btn btn-gelo btn-pequeno" type="button" id="copiar-prog">Copiar de novo da disciplina</button> <span class="legenda">O da disciplina está diferente do desta turma.</span></p>` : ""}</details>
       ${disc || hist ? "" : `<section class="cartao aviso-caixa"><p><strong>Esta turma não está ligada a uma disciplina da biblioteca.</strong> Em <a href="prof-turmas.html#turmas">Turmas e alunos</a>, toque em Editar nesta turma e escolha a disciplina.</p></section>`}
       <div class="abas-int" role="tablist" aria-label="Seções da turma">
         ${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}"${a.id === aba ? ' aria-current="page"' : ""}>${a.rotulo}${a.id === "alunos" && nPend ? ` <span class="contador">${nPend}</span>` : ""}</a>`).join("")}
       </div>
       <div id="aba-conteudo" class="aba-pilha"></div>`;
     main.querySelector("#exportar").addEventListener("click", exportar);
+    main.querySelector("#copiar-prog")?.addEventListener("click", async (ev) => {
+      ev.currentTarget.disabled = true;
+      try { t.programa = disc.programa; await salvarTurma(t.id, t); programa = t.programa; avisar("Conteúdo programático copiado da disciplina."); desenhar(); }
+      catch (e) { console.error(e); avisar("Não foi possível salvar.", "erro"); ev.currentTarget.disabled = false; }
+    });
     const el = main.querySelector("#aba-conteudo");
     ({ aulas: abaAulas, alunos: abaAlunos, atividades: abaAtividades, avisos: abaAvisos })[aba](el);
   };
