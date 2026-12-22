@@ -11,6 +11,8 @@ import { montarEditorAula } from "../lib/editor-aula.js";
 import { esc, icone } from "../lib/ui.js";
 
 
+const igual = (a, b) => String(a || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim() === String(b || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
 areaProfessor("aulas", async (ctx, main) => {
   const [disciplinas, aulas, programacao] = await Promise.all([listarDisciplinas(), listarBiblioteca(), listarProgramacao()]);
   const estado = {
@@ -121,6 +123,12 @@ areaProfessor("aulas", async (ctx, main) => {
       const programa = f.programa.value.trim();
       if (programa.length < 10) { erro.textContent = "Escreva o conteúdo programático da disciplina."; erro.hidden = false; f.programa.focus(); return; }
       const ant = estado.editDisc ? discDe(estado.editDisc) : null;
+      // não cria duas disciplinas com o mesmo nome
+      const repetida = disciplinas.find((x) => x.id !== ant?.id && igual(x.nome, nome));
+      if (repetida) { erro.textContent = `Já existe a disciplina "${repetida.nome}". Escolha-a na lista e use Editar disciplina.`; erro.hidden = false; f.nome.focus(); return; }
+      const btnSalvar = f.querySelector("[type=submit]");
+      if (btnSalvar.disabled) return; // já está salvando
+      btnSalvar.disabled = true; const rotuloBtn = btnSalvar.textContent; btnSalvar.textContent = "Salvando…";
       try {
         const dados = { nome, descricao: f.descricao.value, programa, instituicoes };
         const id = await salvarDisciplina(ant?.id, dados, ant);
@@ -132,7 +140,7 @@ areaProfessor("aulas", async (ctx, main) => {
         disciplinas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
         estado.disc = id; estado.novaDisc = false; estado.editDisc = null;
         avisar(ant ? "Disciplina atualizada." : "Disciplina criada."); desenhar();
-      } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar."; erro.hidden = false; }
+      } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar."; erro.hidden = false; btnSalvar.disabled = false; btnSalvar.textContent = rotuloBtn; }
     });
   }
 

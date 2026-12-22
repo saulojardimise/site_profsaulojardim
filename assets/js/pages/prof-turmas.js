@@ -16,6 +16,8 @@ const ABAS = [
 ];
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
+const igual = (a, b) => String(a || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim() === String(b || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
 areaProfessor("turmas", async (ctx, main) => {
   let precads = await listarPrecadastros().catch((e) => { console.error(e); return []; });
   const disciplinas = await listarDisciplinas().catch((e) => { console.error(e); return []; });
@@ -175,12 +177,18 @@ areaProfessor("turmas", async (ctx, main) => {
         await salvarDisciplina(dd.id, dd, dd).catch((e) => console.error(e));
       }
       const dados = { instituicao, disciplinaId: discId, disciplina: discNome, nome: f.varias.checked ? f.nome.value : "", semestre: f.semestre.value, ativa: t ? t.ativa !== false : true, agenda, programa: f.programa.value, criado_em: t?.criado_em };
+      // não cria a mesma turma duas vezes (mesma instituição, disciplina, semestre e nome)
+      const repetida = ctx.turmas.find((x) => x.id !== t?.id && x.ativa !== false && igual(x.instituicao, instituicao) && x.disciplinaId === discId && igual(x.semestre, dados.semestre) && igual(x.nome, dados.nome));
+      if (repetida) { erro.textContent = `Já existe esta turma (${[instituicao, discNome, dados.nome, dados.semestre].filter((v) => String(v || "").trim()).join(" · ")}). Para outra turma da mesma disciplina no semestre, marque "Esta disciplina tem mais de uma turma" e dê um nome.`; erro.hidden = false; return; }
+      const btnSalvar = f.querySelector("[type=submit]");
+      if (btnSalvar.disabled) return; // já está salvando
+      btnSalvar.disabled = true; const rotuloBtn = btnSalvar.textContent; btnSalvar.textContent = "Salvando…";
       try {
         const id = await salvarTurma(t?.id, dados);
         const salva = { id, ...dados, instituicao: dados.instituicao.trim(), disciplina: dados.disciplina.trim(), nome: dados.nome.trim(), semestre: dados.semestre.trim() };
         if (t) Object.assign(t, salva); else ctx.turmas.push(salva);
         estado.editando = null; estado.novaTurma = false; avisar(t ? "Turma atualizada." : "Turma criada."); desenhar();
-      } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar. Tente de novo."; erro.hidden = false; }
+      } catch (e) { console.error(e); erro.textContent = "Não foi possível salvar. Tente de novo."; erro.hidden = false; btnSalvar.disabled = false; btnSalvar.textContent = rotuloBtn; }
     });
     el.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => { estado.editando = b.dataset.editar; desenhar(); main.querySelector("#t-form-turma").scrollIntoView({ behavior: "smooth" }); }));
     // encerrar: guarda o registro do semestre (disciplina, conteúdo e aulas como estão hoje)
