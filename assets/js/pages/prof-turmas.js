@@ -188,7 +188,7 @@ areaProfessor("turmas", async (ctx, main) => {
       const x = ctx.turmas.find((y) => y.id === b.dataset.encerrar);
       const [biblioteca, programacao] = await Promise.all([listarBiblioteca(), listarProgramacao()]);
       const dd = discDe(x.disciplinaId);
-      const aulas = biblioteca.filter((a) => dd && a.disciplinaId === dd.id).sort((a, c) => (a.numero ?? 0) - (c.numero ?? 0));
+      const aulas = biblioteca.filter((a) => programacao.some((p) => p.turma === x.id && p.aula === a.id)).sort((a, c) => (a.numero ?? 0) - (c.numero ?? 0));
       await encerrarTurma(x, { disciplina: dd, aulas, programacao });
       avisar("Turma encerrada. A disciplina, o conteúdo e as aulas ficaram registrados como estavam."); desenhar();
     }, "Toque de novo para encerrar"));

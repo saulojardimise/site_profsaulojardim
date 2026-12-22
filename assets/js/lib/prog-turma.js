@@ -2,7 +2,8 @@
 // e o Board da turma.
 // Usada em Minhas disciplinas → Programação e na página da turma.
 import { avisar } from "./prof-shell.js";
-import { salvarProgramacao } from "./prof-dados.js";
+import { salvarProgramacao, apagarProgramacao } from "./prof-dados.js";
+import { confirmarDuasVezes } from "./prof-shell.js";
 import { idProgramacao, linkFolha, ajustarNaTurma, chaveMaterial } from "./programacao.js";
 import { enviarNotebook, apagarArquivo, linkNotebook, LIMITE_NOTEBOOK } from "./prof-dados.js";
 import { TIPOS } from "./editor-aula.js";
@@ -19,15 +20,29 @@ const boardFolhas = () => import("../../../board/assets/js/lib/folhas-api.js");
  * a aula padrão, em Minhas disciplinas, não muda.
  */
 export function montarProgramacao(el, op) {
-  const { t, lista, programacao } = op;
+  const { t, programacao } = op;
   const progDe = (aulaId) => programacao.find((p) => p.turma === t.id && p.aula === aulaId);
+  // a turma tem só as aulas padrão que foram adicionadas a ela (as outras ficam para escolher)
+  const lista = op.lista.filter((a) => progDe(a.id));
+  const disponiveis = op.lista.filter((a) => !progDe(a.id));
   const nLib = lista.filter((a) => progDe(a.id)?.status === "liberada").length;
   const abertos = op.abertos || (op.abertos = new Set()); // painéis "Ajustar" abertos (sobrevivem ao redesenho)
   el.innerHTML = `
     <div class="barra-lote">
-      <p class="tl-principal"><strong>${nLib} de ${lista.length}</strong> ${lista.length === 1 ? "aula liberada" : "aulas liberadas"}</p>
-      ${lista.length ? '<button class="btn btn-gelo btn-pequeno" type="button" id="liberar-todas">Liberar todas</button>' : ""}
+      <p class="tl-principal"><strong>${lista.length} ${lista.length === 1 ? "aula" : "aulas"}</strong> na turma · ${nLib} ${nLib === 1 ? "liberada" : "liberadas"}</p>
+      ${lista.length > 1 && nLib < lista.length ? '<button class="btn btn-gelo btn-pequeno" type="button" id="liberar-todas">Liberar todas</button>' : ""}
+      <button class="btn btn-principal btn-pequeno" type="button" id="abrir-add"${disponiveis.length ? "" : " disabled title=\"Todas as aulas padrão já estão nesta turma\""}>${icone("novo")}Adicionar aula</button>
     </div>
+    <section class="cartao add-aula" id="add-aula" hidden aria-labelledby="t-add">
+      <h3 id="t-add">Adicionar aula da disciplina</h3>
+      <p class="legenda">Escolha entre as aulas padrão cadastradas em Minhas disciplinas. Depois ajuste o que quiser só nesta turma.</p>
+      <form class="aj-campos add-campos" id="f-add" novalidate>
+        <select name="aula" aria-label="Aula padrão">${disponiveis.length ? '<option value="" selected disabled>Escolha a aula…</option>' + disponiveis.map((a) => `<option value="${esc(a.id)}">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}${a.board ? " · com Board" : ""}</option>`).join("") : '<option value="">Todas as aulas padrão já estão na turma</option>'}</select>
+        <label class="check check-simples"><input type="checkbox" name="liberar"><span>Liberar já para a turma</span></label>
+        <div class="acoes" style="margin:0;grid-column:1/-1"><button class="btn btn-principal btn-pequeno" type="submit">Adicionar à turma</button><button class="btn btn-gelo btn-pequeno" type="button" id="fechar-add">Cancelar</button></div>
+      </form>
+      <p class="erro" id="erro-add" role="alert" hidden></p>
+    </section>
     ${lista.length ? `<ul class="lista-alunos">${lista.map((a) => {
       const p = progDe(a.id) || {};
       const lib = p.status === "liberada";
@@ -45,13 +60,14 @@ export function montarProgramacao(el, op) {
               : `<button class="btn btn-principal btn-pequeno" type="button" data-preparar>${icone("play")}${p.folha ? "Atualizar Board da turma" : "Preparar Board da turma"}</button>`) : ""}
             <a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}&t=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${icone("olho")}Ver como aluno</a>
             <button class="btn btn-gelo btn-pequeno" type="button" data-ajustar aria-expanded="${abertos.has(a.id)}">${icone("lapis")}Ajustar nesta turma</button>
+            <button class="btn btn-gelo btn-pequeno" type="button" data-tirar-aula>${icone("x")}<span>Tirar da turma</span></button>
             <span class="legenda salvo" aria-live="polite"></span>
           </div>
           ${abertos.has(a.id) ? painelAjuste(a, p) : ""}
         </div>
         <label class="interruptor"><input type="checkbox" data-campo="liberada"${lib ? " checked" : ""}><span>${lib ? "Liberada" : "Liberar"}</span></label>
       </li>`;
-    }).join("")}</ul>` : '<section class="cartao"><p class="vazio">Esta disciplina ainda não tem aulas.</p></section>'}`;
+    }).join("")}</ul>` : `<section class="cartao"><p class="vazio">${op.lista.length ? "Nenhuma aula nesta turma ainda. Toque em Adicionar aula e escolha entre as aulas padrão da disciplina." : "Esta disciplina ainda não tem aulas padrão. Cadastre em Minhas disciplinas."}</p></section>`}`;
 
   // ---------- ajustes só desta turma ----------
   function painelAjuste(a, p) {
@@ -90,6 +106,22 @@ export function montarProgramacao(el, op) {
     if (i >= 0) programacao[i] = comId; else programacao.push(comId);
   }
 
+  // ---------- adicionar / tirar aula da turma ----------
+  const caixaAdd = el.querySelector("#add-aula"), fa = el.querySelector("#f-add");
+  el.querySelector("#abrir-add")?.addEventListener("click", () => { caixaAdd.hidden = false; fa.aula.focus(); });
+  el.querySelector("#fechar-add")?.addEventListener("click", () => { caixaAdd.hidden = true; });
+  fa?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const er = el.querySelector("#erro-add"); er.hidden = true;
+    const a = disponiveis.find((x) => x.id === fa.aula.value);
+    if (!a) { er.textContent = "Escolha a aula."; er.hidden = false; return; }
+    fa.querySelector("[type=submit]").disabled = true;
+    try {
+      await gravarProg(a, { status: fa.liberar.checked ? "liberada" : "oculta" });
+      avisar(fa.liberar.checked ? "Aula adicionada e liberada." : "Aula adicionada. Ela fica oculta até você liberar."); op.aoMudar();
+    } catch (e) { console.error(e); er.textContent = "Não foi possível adicionar."; er.hidden = false; fa.querySelector("[type=submit]").disabled = false; }
+  });
+
   el.querySelector("#liberar-todas")?.addEventListener("click", async () => {
     try {
       for (const a of lista) if (progDe(a.id)?.status !== "liberada") await gravarProg(a, { status: "liberada" });
@@ -105,6 +137,11 @@ export function montarProgramacao(el, op) {
       catch (e) { console.error(e); info.textContent = "Não foi possível salvar"; }
     };
     li.querySelector("[data-campo=liberada]").addEventListener("change", (e) => salvarAgora({ status: e.target.checked ? "liberada" : "oculta" }, true));
+    confirmarDuasVezes(li.querySelector("[data-tirar-aula]"), async () => {
+      await apagarProgramacao(t.id, a.id);
+      programacao.splice(programacao.findIndex((x) => x.turma === t.id && x.aula === a.id), 1);
+      avisar("Aula tirada da turma. A aula padrão continua em Minhas disciplinas."); op.aoMudar();
+    }, "Toque de novo para tirar");
     li.querySelector("[data-ajustar]").addEventListener("click", () => { if (abertos.has(a.id)) abertos.delete(a.id); else abertos.add(a.id); op.aoMudar(); });
     const p0 = () => progDe(a.id) || {};
     li.querySelector("[data-aj-board]")?.addEventListener("click", () => salvarAgora({ semBoard: !p0().semBoard }, true));

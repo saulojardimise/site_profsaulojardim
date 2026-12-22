@@ -79,7 +79,7 @@ areaProfessor("turmas", async (ctx, main) => {
       <div class="saudacao cab-turma"><div>
           <h1>${esc(nomeDisc)}</h1>
           <p class="insts-disc"><span class="tag-inst">${esc(t.instituicao || "—")}</span>${t.nome ? `<span class="tag-inst">${esc(t.nome)}</span>` : ""}${t.semestre ? `<span class="tag-inst">${esc(t.semestre)}</span>` : ""}<span class="selo ${t.ativa === false ? "selo-cinza" : "selo-ok"}">${t.ativa === false ? `Encerrada${t.encerrada_em ? ` em ${esc(new Date(t.encerrada_em).toLocaleDateString("pt-BR"))}` : ""}` : "Aberta"}</span></p>
-          <p>${alunos().length} ${alunos().length === 1 ? "aluno" : "alunos"} · ${lib} de ${hist ? hist.aulas.length : aulasDisc().length} aulas liberadas${t.agenda?.dias?.length ? ` · ${esc(diasTexto(t.agenda))}` : ""}</p>
+          <p>${alunos().length} ${alunos().length === 1 ? "aluno" : "alunos"} · ${lib} de ${hist ? hist.aulas.length : aulasTurma().length} aulas liberadas${t.agenda?.dias?.length ? ` · ${esc(diasTexto(t.agenda))}` : ""}</p>
         </div>
         <div class="acoes" style="margin:0">
           <button class="btn btn-gelo btn-pequeno" type="button" id="exportar">${icone("download")}Exportar planilha</button>
@@ -122,7 +122,7 @@ areaProfessor("turmas", async (ctx, main) => {
     }
     if (!disc) { el.innerHTML = '<section class="cartao"><p class="vazio">Ligue a turma a uma disciplina para montar as aulas.</p></section>'; return; }
     el.innerHTML = `
-      <p class="legenda">As aulas vêm das aulas padrão de <a href="prof-aulas.html">${esc(disc.nome)}</a>, em Minhas disciplinas. Para uma aula nova, crie lá; para mudar algo só nesta turma, use <strong>Ajustar nesta turma</strong>.</p>
+      <p class="legenda">Adicione as aulas padrão de <a href="prof-aulas.html">${esc(disc.nome)}</a> (cadastradas em Minhas disciplinas). Para pôr ou tirar materiais só nesta turma, use <strong>Ajustar nesta turma</strong>.</p>
       <div id="prog-lista"></div>`;
     montarProgramacao(el.querySelector("#prog-lista"), { t, lista: aulasDisc(), programacao, aoMudar: desenhar, abertos: estado.abertos });
   }
