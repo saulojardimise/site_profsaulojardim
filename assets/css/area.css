@@ -749,3 +749,9 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .agenda-hora { min-width: 96px; font-weight: 700; color: var(--cobalto); }
 .agenda-semana small { display: block; color: var(--texto-3); }
 @media (max-width: 640px) { .hoje-item { grid-template-columns: 1fr; gap: 8px; } }
+/* minhas disciplinas: seletor compacto */
+.seletor-disc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.seletor-disc .campo { margin: 0; }
+.seletor-disc select { font-weight: 700; }
+.seletor-disc .btn { min-height: 48px; }
+@media (max-width: 640px) { .seletor-disc { grid-template-columns: 1fr; } }

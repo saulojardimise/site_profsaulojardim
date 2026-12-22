@@ -33,10 +33,15 @@ areaProfessor("aulas", async (ctx, main) => {
     const d = discDe(estado.disc);
     el.innerHTML = `
       <section class="cartao" aria-labelledby="t-disc">
-        <div class="cartao-topo"><div><h2 id="t-disc">Disciplinas</h2><p class="legenda">Cada disciplina pode ser lecionada em mais de uma instituição.</p></div>
-          <button class="btn btn-gelo btn-pequeno" type="button" id="nova-disc">${icone("novo")}Nova disciplina</button></div>
-        ${disciplinas.length ? `<div class="chips-disc" role="list">${disciplinas.map((x) => `<button type="button" role="listitem" class="chip-disc" data-disc="${esc(x.id)}" aria-pressed="${x.id === estado.disc}"><span>${esc(x.nome)}</span>${instDaDisciplina(x, ctx.turmas).map((i) => `<span class="tag-inst">${esc(i)}</span>`).join("")}<span class="contagem" title="Aulas">${aulasDa(x.id).length}</span></button>`).join("")}</div>`
-          : '<p class="vazio">Crie a primeira disciplina para começar a montar a biblioteca.</p>'}
+        <div class="seletor-disc">
+          <label class="campo"><span id="t-disc">Disciplina</span>
+            ${disciplinas.length ? `<select id="sel-disc">${[...disciplinas].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((x) => {
+              const insts = instDaDisciplina(x, ctx.turmas), n = aulasDa(x.id).length;
+              return `<option value="${esc(x.id)}"${x.id === estado.disc ? " selected" : ""}>${esc(x.nome)}${insts.length ? ` — ${esc(insts.join(", "))}` : ""} · ${n} ${n === 1 ? "aula" : "aulas"}</option>`;
+            }).join("")}</select>` : '<p class="vazio">Crie a primeira disciplina para começar a montar a biblioteca.</p>'}
+          </label>
+          <button class="btn btn-gelo" type="button" id="nova-disc">${icone("novo")}Nova disciplina</button>
+        </div>
         ${estado.novaDisc || estado.editDisc ? formDisciplina() : ""}
       </section>
       ${d ? `
@@ -66,7 +71,7 @@ areaProfessor("aulas", async (ctx, main) => {
       : ""}`;
 
     el.querySelector("#nova-disc").addEventListener("click", () => { estado.novaDisc = true; estado.editDisc = null; desenhar(); el.querySelector("#f-disc input")?.focus(); });
-    el.querySelectorAll("[data-disc]").forEach((b) => b.addEventListener("click", () => { estado.disc = b.dataset.disc; estado.editando = null; desenhar(); }));
+    el.querySelector("#sel-disc")?.addEventListener("change", (e) => { estado.disc = e.target.value; estado.editando = null; estado.editDisc = null; estado.novaDisc = false; desenhar(); });
     el.querySelector("#editar-disc")?.addEventListener("click", () => { estado.editDisc = estado.disc; estado.novaDisc = false; desenhar(); });
     const ap = el.querySelector("#apagar-disc");
     if (ap) confirmarDuasVezes(ap, async () => { await apagarDisciplina(estado.disc); disciplinas.splice(disciplinas.findIndex((x) => x.id === estado.disc), 1); estado.disc = disciplinas[0]?.id || ""; avisar("Disciplina apagada."); desenhar(); });
