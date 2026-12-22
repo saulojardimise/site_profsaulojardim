@@ -1,6 +1,6 @@
 // Lista de aulas de UMA turma (programação): liberar/ocultar (liberar = aula e todos os materiais)
 // e o Board da turma.
-// Usada em Aulas e materiais → Programação e na página da turma.
+// Usada em Minhas disciplinas → Programação e na página da turma.
 import { avisar } from "./prof-shell.js";
 import { salvarProgramacao } from "./prof-dados.js";
 import { idProgramacao, linkFolha } from "./programacao.js";

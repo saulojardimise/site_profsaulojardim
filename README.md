@@ -34,26 +34,26 @@ O aluno pode mudar depois nome, foto, curso e telefone. Matrícula, data de nasc
 
 ## Área do professor (prof.html)
 
-Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, **Aulas e materiais**, **Banco de questões**, **Listas e atividades**, **Entregas e correções**, **Notas**, **Avisos**; no rodapé, **Configurações**, **Meu perfil** e **Sair**.
+Entra com uma das contas de professor. Menu: **Início**, **Turmas**, **Minhas disciplinas**, **Banco de questões**, **Listas e atividades**, **Entregas e correções**, **Notas**, **Avisos**; no rodapé, **Configurações**, **Meu perfil** e **Sair**.
 
 **Acesso dos alunos (aprovação por turma):**
-- **E-mail pré-cadastrado** (Turmas e alunos → Pré-cadastros): ao entrar com Google usando exatamente aquele e-mail, o aluno é liberado na hora nas turmas indicadas. O pré-cadastro passa de "Aguardando primeiro acesso" para "Ativado". Se o aluno já tinha pedido acesso, o pré-cadastro resolve o pedido.
-- **E-mail institucional sem pré-cadastro**: o aluno pede acesso à turma e aguarda (Turmas e alunos → Solicitações; dá para aprovar ou recusar em lote).
+- **E-mail pré-cadastrado** (Turmas → Pré-cadastros): ao entrar com Google usando exatamente aquele e-mail, o aluno é liberado na hora nas turmas indicadas. O pré-cadastro passa de "Aguardando primeiro acesso" para "Ativado". Se o aluno já tinha pedido acesso, o pré-cadastro resolve o pedido.
+- **E-mail institucional sem pré-cadastro**: o aluno pede acesso à turma e aguarda (Turmas → Solicitações; dá para aprovar ou recusar em lote).
 - **E-mail fora dos domínios**: bloqueado.
 - Aprovado numa turma não ganha acesso às outras.
 
 **Pré-cadastro por planilha:** salve a planilha como CSV com as colunas `email`, `nome` e (opcional) `turma`. Sem a coluna turma, vale a turma marcada na tela.
 
-**Aulas e materiais (biblioteca + programação):**
+**Minhas disciplinas (biblioteca + programação):**
 - **Biblioteca** — por disciplina, não por semestre: cada aula guarda número, título, a apresentação (PDF enviado e convertido em Board) e materiais (PDF, link, Colab, vídeo). Serve para todo semestre.
 - No envio do PDF, a caixa **"Transformar lacunas "_____" em campos de resposta"** vem desmarcada (aula em datashow). Marque só nas apresentações em que quiser campos.
-- A liberação das aulas para cada turma fica na **página da turma** (Turmas e alunos → Abrir turma). Aulas e materiais é só a biblioteca.
+- A liberação das aulas para cada turma fica na **página da turma** (Turmas → Abrir turma). Minhas disciplinas é só a biblioteca.
 - **Preparar Board da turma** cria a cópia do Board para aquela turma (anotações e presença ficam separadas por turma). **Apresentar** abre o Board no datashow; o aluno vê o mesmo Board dentro da página da aula.
 - **Notebook do Colab (.ipynb):** em Materiais e links, escolha "Notebook do Colab (.ipynb)" e envie o arquivo (até 8 MB; se passar, limpe as saídas no Colab). Ele fica guardado no próprio Firestore, em partes (sem Storage pago). A turma abre a página do notebook, baixa o arquivo e faz o upload no Colab, com o passo a passo na tela.
 - **Turma segue o professor:** durante a aula (depois de "Iniciar aula" e antes de "Concluir"), com o professor com o Board aberto, a turma vê só a página em que ele está e acompanha sozinha; continua escrevendo, mas não troca de página. O botão "🔒 Turma segue você / 🔓 Turma navega livre" alterna. Se o professor fechar o Board ou ficar mais de 1 minuto fora, a turma é liberada. Isso só esconde as páginas na tela: para proteger o gabarito depois da aula, use "A turma vê até a página N" ao concluir.
 - O Board é o do repositório `saulojardimise/board`, copiado em `board/` e ligado ao Firebase do site (sem login anônimo: o aluno entra com o e-mail institucional).
 
-**Página da turma** (Turmas e alunos → Abrir turma), em quatro abas:
+**Página da turma** (Turmas → Abrir turma), em quatro abas:
 - **Aulas:** as aulas da disciplina para esta turma. Liberar uma aula libera a aula e todos os materiais (sem datas nem prazos por aula; prazos só nas listas). "Nova aula" cria a aula na biblioteca da disciplina (com Board já enviado, PDF novo, notebook .ipynb, links) e já a coloca na turma.
 - **Dias e horários:** pedidos ao criar ou editar a turma (cada dia com início e fim).
 - **Alunos:** matriculados (matrícula, curso, e-mail, WhatsApp), presença, aulas vistas, atividades feitas e média; pedidos de acesso desta turma para aprovar ou recusar.
@@ -62,7 +62,7 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas e alunos**, *
 - **Avisos:** publica e mostra os avisos desta turma.
 - **Exportar planilha:** CSV com alunos, presença, aulas vistas, atividades e notas.
 
-**Conteúdo programático:** cada disciplina tem o seu (obrigatório em Aulas e materiais → Nova/Editar disciplina). Ao criar a turma ele é copiado para ela (dá para ajustar só naquela turma ou "Copiar de novo da disciplina") e aparece para os alunos em Minhas aulas.
+**Conteúdo programático:** cada disciplina tem o seu (obrigatório em Minhas disciplinas → Nova/Editar disciplina). Ao criar a turma ele é copiado para ela (dá para ajustar só naquela turma ou "Copiar de novo da disciplina") e aparece para os alunos em Minhas aulas.
 
 **Encerrar turma (fim do semestre):** grava `historico/<turma>` com o nome da disciplina, o conteúdo programático e as aulas (título, materiais, Board da turma, liberada ou não) como estão naquele momento. Depois disso, mudar a disciplina ou a biblioteca não afeta a turma encerrada: professor e alunos veem o registro. Turma encerrada não se edita; "Reabrir" apaga o registro e volta a seguir a biblioteca.
 

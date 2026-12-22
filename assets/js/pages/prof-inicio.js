@@ -91,7 +91,7 @@ function painelProximas(proximas, ctx) {
           <span class="linha-sub" style="display:block">${esc([dataCurta(a.data), ctx.turmaDe(a.turma)?.disciplina].filter(Boolean).join(" · "))}${a.status !== "publicada" ? " · rascunho" : ""}</span></span>
         ${icone("chevron", "icone chevron")}
       </a></li>`).join("")}</ul>` : '<p class="vazio" style="padding:18px 4px">Nenhuma aula futura marcada.</p>'}
-    <div class="painel-pe"><a class="link-seta" href="prof-aulas.html">Aulas e materiais ${icone("seta")}</a></div>
+    <div class="painel-pe"><a class="link-seta" href="prof-aulas.html">Minhas disciplinas ${icone("seta")}</a></div>
   </section>`;
 }
 

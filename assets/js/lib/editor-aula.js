@@ -1,4 +1,4 @@
-// Formulário de aula da biblioteca (usado em Aulas e materiais e na página da turma).
+// Formulário de aula da biblioteca (usado em Minhas disciplinas e na página da turma).
 // Apresentação: Board já enviado ou PDF novo (vira Board). Materiais: notebook .ipynb enviado, PDF, links.
 // Na página da turma, mostra também data, horário e "liberar já" para aquela turma.
 import { avisar } from "./prof-shell.js";

@@ -148,7 +148,7 @@ if (mat) {
   const progDe = (turma, aula) => programacao.find((p) => p.turma === turma && p.aula === aula);
   const desenharTurmas = () => {
     const lista = turmasOk();
-    $("nova-turma").innerHTML = !lista.length ? `<option value="">Nenhuma turma ativa${aulaDoBoard ? ` de ${esc(aulaDoBoard.disciplina || "esta disciplina")}` : ""}: crie em Turmas e alunos</option>`
+    $("nova-turma").innerHTML = !lista.length ? `<option value="">Nenhuma turma ativa${aulaDoBoard ? ` de ${esc(aulaDoBoard.disciplina || "esta disciplina")}` : ""}: crie em Turmas</option>`
       : '<option value="" selected disabled>Escolha a turma…</option>' + lista.map((t) => `<option value="${esc(t.id)}">${esc(rotulo(t))}</option>`).join("");
     $("nova-turma").value = "";
     desenharAulas();

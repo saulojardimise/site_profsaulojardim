@@ -55,7 +55,7 @@ areaProfessor("entregas", async (ctx, main) => {
             </div>
           </li>`;
         }).join("")}</ul>` : `<section class="cartao"><p class="vazio">${alunos.length ? "Ninguém nesse filtro." : "Nenhum aluno aprovado nesta turma."}</p></section>`}`
-      : `<section class="cartao"><p class="vazio">Esta turma ainda não tem atividade com prazo. Crie em <a href="prof-listas.html">Listas e atividades</a> ou dê prazo a um material em <a href="prof-aulas.html">Aulas e materiais</a>.</p></section>`}`;
+      : `<section class="cartao"><p class="vazio">Esta turma ainda não tem atividade com prazo. Crie em <a href="prof-listas.html">Listas e atividades</a> ou dê prazo a um material em <a href="prof-aulas.html">Minhas disciplinas</a>.</p></section>`}`;
 
     main.querySelector("#sel-turma").addEventListener("change", (e) => { estado.turma = e.target.value; estado.atividade = ""; desenhar(); });
     main.querySelector("#sel-ativ").addEventListener("change", (e) => { estado.atividade = e.target.value; desenhar(); });

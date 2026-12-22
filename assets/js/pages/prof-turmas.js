@@ -1,4 +1,4 @@
-// prof-turmas.html: Turmas e alunos, em quatro abas (#turmas, #alunos, #solicitacoes, #precadastros).
+// prof-turmas.html: Turmas, em quatro abas (#turmas, #alunos, #solicitacoes, #precadastros).
 import { areaProfessor, avisar, confirmarDuasVezes, atualizarContadorSolic, contarSolicitacoes } from "../lib/prof-shell.js";
 import {
   salvarTurma, apagarTurma, encerrarTurma, reabrirTurma, listarBiblioteca, listarProgramacao, rotuloTurma, listarDisciplinas, salvarDisciplina, INSTITUICOES, instDaDisciplina, aprovarEm, recusarEm, removerDaTurma, bloquearAluno,
@@ -29,7 +29,7 @@ areaProfessor("turmas", async (ctx, main) => {
     const nSol = solicitacoes().length;
     atualizarContadorSolic(contarSolicitacoes(ctx.alunos));
     main.innerHTML = `
-      <div class="saudacao"><div><h1>Turmas e alunos</h1><p>Turmas, acessos e pré-cadastros.</p></div></div>
+      <div class="saudacao"><div><h1>Turmas</h1><p>Turmas, acessos e pré-cadastros.</p></div></div>
       <div class="abas-int" role="tablist" aria-label="Seções">
         ${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}"${a.id === aba ? ' aria-current="page"' : ""}>${a.rotulo}${a.id === "solicitacoes" && nSol ? ` <span class="contador">${nSol}</span>` : ""}</a>`).join("")}
       </div>
@@ -61,7 +61,7 @@ areaProfessor("turmas", async (ctx, main) => {
           </div>
           <label class="campo"><span>Disciplina</span>
             <select name="disciplinaId" required></select></label>
-          <p class="ajuda" id="ajuda-disc">A turma usa as aulas desta disciplina, que ficam salvas em Aulas e materiais. Só aparecem as disciplinas da instituição escolhida; para criar uma, vá em <a href="prof-aulas.html">Aulas e materiais</a>.</p>
+          <p class="ajuda" id="ajuda-disc">A turma usa as aulas desta disciplina, que ficam salvas em Minhas disciplinas. Só aparecem as disciplinas da instituição escolhida; para criar uma, vá em <a href="prof-aulas.html">Minhas disciplinas</a>.</p>
           <fieldset class="campo grupo-dias"><legend>Dias e horários das aulas</legend>
             <div class="dias-turma">${DIAS.map(([v, c, nome]) => { const h = t?.agenda?.horarios?.[v] || {}; const on = (t?.agenda?.dias || []).includes(v); return `
               <div class="dia-turma${on ? " ativo" : ""}" data-dia="${v}">
@@ -119,7 +119,7 @@ areaProfessor("turmas", async (ctx, main) => {
       const atual = f.disciplinaId.value || (t?.disciplinaId && discDe(t.disciplinaId) ? t.disciplinaId : "");
       const opc = (d) => `<option value="${esc(d.id)}"${d.id === atual ? " selected" : ""}>${esc(d.nome)}</option>`;
       f.disciplinaId.innerHTML = !i ? '<option value="">Escolha antes a instituição</option>'
-        : !daInst.length && !semInst.length ? `<option value="">Nenhuma disciplina de ${esc(i)}: crie em Aulas e materiais</option>`
+        : !daInst.length && !semInst.length ? `<option value="">Nenhuma disciplina de ${esc(i)}: crie em Minhas disciplinas</option>`
         : `<option value=""${atual ? "" : " selected"} disabled>Escolha a disciplina…</option>${daInst.map(opc).join("")}${semInst.length ? `<optgroup label="Sem instituição marcada">${semInst.map(opc).join("")}</optgroup>` : ""}`;
       if (atual && ![...daInst, ...semInst].some((d) => d.id === atual)) f.disciplinaId.value = "";
       f.disciplinaId.disabled = !i || (!daInst.length && !semInst.length);
@@ -157,14 +157,14 @@ areaProfessor("turmas", async (ctx, main) => {
       const instituicao = f.instituicao.value === "__outra" ? f.outra.value.trim() : f.instituicao.value;
       if (!instituicao) { erro.textContent = "Escolha a instituição."; erro.hidden = false; f.instituicao.focus(); return; }
       const discId = f.disciplinaId.value, dd = discDe(discId);
-      if (!dd) { erro.textContent = "Escolha a disciplina da turma. Se ela não existe, crie antes em Aulas e materiais."; erro.hidden = false; f.disciplinaId.focus(); return; }
+      if (!dd) { erro.textContent = "Escolha a disciplina da turma. Se ela não existe, crie antes em Minhas disciplinas."; erro.hidden = false; f.disciplinaId.focus(); return; }
       const dias = [...f.querySelectorAll("[name=dia]:checked")].map((c) => c.value);
       if (!dias.length) { erro.textContent = "Marque os dias da semana em que a turma tem aula."; erro.hidden = false; f.querySelector("[name=dia]").focus(); return; }
       const semHora = dias.find((v) => !f[`ini-${v}`].value || !f[`fim-${v}`].value);
       if (semHora) { erro.textContent = "Informe o horário de início e de fim de cada dia marcado."; erro.hidden = false; f[`ini-${semHora}`].focus(); return; }
       const ruim = dias.find((v) => f[`fim-${v}`].value <= f[`ini-${v}`].value);
       if (ruim) { erro.textContent = "O fim da aula precisa ser depois do início."; erro.hidden = false; f[`fim-${ruim}`].focus(); return; }
-      if (f.programa.value.trim().length < 10) { erro.textContent = dd.programa ? "Escreva o conteúdo programático da turma." : "A disciplina ainda não tem conteúdo programático: escreva aqui ou cadastre em Aulas e materiais → Editar disciplina."; erro.hidden = false; f.programa.focus(); return; }
+      if (f.programa.value.trim().length < 10) { erro.textContent = dd.programa ? "Escreva o conteúdo programático da turma." : "A disciplina ainda não tem conteúdo programático: escreva aqui ou cadastre em Minhas disciplinas → Editar disciplina."; erro.hidden = false; f.programa.focus(); return; }
       const agenda = { dias, horarios: Object.fromEntries(dias.map((v) => [v, { ini: f[`ini-${v}`].value, fim: f[`fim-${v}`].value }])) };
       if (f.varias.checked && !f.nome.value.trim()) { erro.textContent = "Dê um nome a esta turma (ex.: Turma A) ou desmarque a opção."; erro.hidden = false; f.nome.focus(); return; }
       const discNome = dd.nome;

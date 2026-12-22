@@ -2,7 +2,7 @@
 // Ao publicar uma versão nova, aumente o número abaixo.
 // O cache "board-paginas" (imagens das páginas dos Boards) NUNCA é apagado aqui:
 // ele é cuidado por materiais-api.js (até 15 Boards, renovado quando o material muda).
-const CACHE = "board-site-v9";
+const CACHE = "board-site-v10";
 const SHELL = [
   "./", "index.html", "material.html", "f.html", "manifest.webmanifest",
   "assets/css/brand.css", "assets/css/app.css", "assets/css/board.css",

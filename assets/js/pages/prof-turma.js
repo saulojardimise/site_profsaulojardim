@@ -23,7 +23,7 @@ areaProfessor("turmas", async (ctx, main) => {
   const t = ctx.turmaDe(id);
   if (!t) {
     main.innerHTML = `<div class="saudacao"><div><h1>Turma não encontrada</h1><p>Ela pode ter sido apagada.</p></div></div>
-      <p><a class="btn btn-gelo" href="prof-turmas.html">${icone("voltar")}Turmas e alunos</a></p>`;
+      <p><a class="btn btn-gelo" href="prof-turmas.html">${icone("voltar")}Turmas</a></p>`;
     return;
   }
   const [disciplinas, biblioteca, programacao, listas, progresso, avisos] = await Promise.all([
@@ -76,7 +76,7 @@ areaProfessor("turmas", async (ctx, main) => {
     atualizarContadorSolic(contarSolicitacoes(ctx.alunos));
     const lib = aulasTurma().filter((a) => a.status === "publicada").length;
     main.innerHTML = `
-      <p style="margin-bottom:12px"><a class="btn btn-gelo btn-pequeno" href="prof-turmas.html">${icone("voltar")}Turmas e alunos</a></p>
+      <p style="margin-bottom:12px"><a class="btn btn-gelo btn-pequeno" href="prof-turmas.html">${icone("voltar")}Turmas</a></p>
       <div class="saudacao cab-turma"><div>
           <h1>${esc(nomeDisc)}</h1>
           <p class="insts-disc"><span class="tag-inst">${esc(t.instituicao || "—")}</span>${t.nome ? `<span class="tag-inst">${esc(t.nome)}</span>` : ""}${t.semestre ? `<span class="tag-inst">${esc(t.semestre)}</span>` : ""}<span class="selo ${t.ativa === false ? "selo-cinza" : "selo-ok"}">${t.ativa === false ? `Encerrada${t.encerrada_em ? ` em ${esc(new Date(t.encerrada_em).toLocaleDateString("pt-BR"))}` : ""}` : "Aberta"}</span></p>
@@ -86,11 +86,11 @@ areaProfessor("turmas", async (ctx, main) => {
           <button class="btn btn-gelo btn-pequeno" type="button" id="exportar">${icone("download")}Exportar planilha</button>
         </div></div>
       ${hist ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada.</strong> A disciplina, o conteúdo programático e as aulas estão registrados como estavam no fim do semestre: mudanças na biblioteca não afetam esta turma.</p></section>`
-        : t.ativa === false ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada antes do registro do semestre.</strong> Para guardar o registro, reabra e encerre de novo em Turmas e alunos.</p></section>` : ""}
+        : t.ativa === false ? `<section class="cartao aviso-caixa"><p><strong>Turma encerrada antes do registro do semestre.</strong> Para guardar o registro, reabra e encerre de novo em Turmas.</p></section>` : ""}
       <details class="cartao bloco-programa"${programa ? "" : " open"}><summary>Conteúdo programático</summary>
-        ${programa ? `<div class="programa-texto">${esc(programa)}</div>` : `<p class="legenda" style="margin-top:12px">Ainda não informado.${hist ? "" : disc ? " Escreva o conteúdo da disciplina em Aulas e materiais → Editar disciplina." : ""}</p>`}
+        ${programa ? `<div class="programa-texto">${esc(programa)}</div>` : `<p class="legenda" style="margin-top:12px">Ainda não informado.${hist ? "" : disc ? " Escreva o conteúdo da disciplina em Minhas disciplinas → Editar disciplina." : ""}</p>`}
         ${!hist && t.ativa !== false && disc?.programa && disc.programa !== programa ? `<p style="margin-top:12px"><button class="btn btn-gelo btn-pequeno" type="button" id="copiar-prog">Copiar de novo da disciplina</button> <span class="legenda">O da disciplina está diferente do desta turma.</span></p>` : ""}</details>
-      ${disc || hist ? "" : `<section class="cartao aviso-caixa"><p><strong>Esta turma não está ligada a uma disciplina da biblioteca.</strong> Em <a href="prof-turmas.html#turmas">Turmas e alunos</a>, toque em Editar nesta turma e escolha a disciplina.</p></section>`}
+      ${disc || hist ? "" : `<section class="cartao aviso-caixa"><p><strong>Esta turma não está ligada a uma disciplina da biblioteca.</strong> Em <a href="prof-turmas.html#turmas">Turmas</a>, toque em Editar nesta turma e escolha a disciplina.</p></section>`}
       <div class="abas-int" role="tablist" aria-label="Seções da turma">
         ${ABAS.map((a) => `<a role="tab" href="#${a.id}" aria-selected="${a.id === aba}"${a.id === aba ? ' aria-current="page"' : ""}>${a.rotulo}${a.id === "alunos" && nPend ? ` <span class="contador">${nPend}</span>` : ""}</a>`).join("")}
       </div>

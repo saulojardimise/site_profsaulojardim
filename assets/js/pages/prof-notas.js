@@ -27,7 +27,7 @@ areaProfessor("notas", async (ctx, main) => {
           <tbody>${alunos.map((a) => `<tr><th scope="row">${esc(a.nome)}</th><td>${esc(a.matricula || "—")}</td>
             ${cols.map((c) => { const v = valor(a.id, c.id); return `<td>${typeof v === "number" ? esc(formatarNota(v)) : '<span class="legenda">—</span>'}</td>`; }).join("")}
             <td><strong>${media(a.id) === null ? "—" : esc(formatarNota(Math.round(media(a.id) * 10) / 10))}</strong></td></tr>`).join("")}</tbody>
-        </table></div></section>` : `<section class="cartao"><p class="vazio">${ctx.turmas.length ? "Nenhum aluno aprovado nesta turma." : "Crie uma turma em Turmas e alunos."}</p></section>`}`;
+        </table></div></section>` : `<section class="cartao"><p class="vazio">${ctx.turmas.length ? "Nenhum aluno aprovado nesta turma." : "Crie uma turma em Turmas."}</p></section>`}`;
 
     main.querySelector("#sel-turma")?.addEventListener("change", (e) => { estado.turma = e.target.value; desenhar(); });
     main.querySelector("#exportar")?.addEventListener("click", () => {

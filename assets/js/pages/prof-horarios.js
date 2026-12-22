@@ -56,9 +56,9 @@ areaProfessor("horarios", async (ctx, main) => {
       <section class="cartao hor-lista" aria-label="Horários por dia">
         ${DIAS.filter(([d]) => porDia[d].length).map(([d, c, n]) => `<div class="hor-lista-dia${d === hoje ? " hoje" : ""}"><h2>${esc(n[0].toUpperCase() + n.slice(1))}${d === hoje ? ' <span class="selo selo-ok">Hoje</span>' : ""}</h2>
           <ul>${porDia[d].map((b) => `<li><a href="prof-turma.html?id=${encodeURIComponent(b.t.id)}"><span class="hor-hora">${fmt(b.ini)}–${fmt(b.fim)}</span><span><strong>${esc(b.t.disciplina)}</strong><small>${esc([b.t.instituicao, b.t.nome, b.t.semestre].filter(Boolean).join(" · "))}</small></span></a></li>`).join("")}</ul></div>`).join("")}
-      </section>` : '<section class="cartao"><p class="vazio">Nenhuma turma com dias e horários ainda. Informe em Turmas e alunos → Editar.</p></section>'}
+      </section>` : '<section class="cartao"><p class="vazio">Nenhuma turma com dias e horários ainda. Informe em Turmas → Editar.</p></section>'}
       ${semHorario.length ? `<section class="cartao"><h2>Turmas sem dias e horários</h2><ul class="tabela-linhas">${semHorario.map((t) => `<li><div class="tl-principal"><p class="ativ-titulo">${esc(nomeTurma(t))}</p><p class="legenda">${esc([t.instituicao, t.semestre].filter(Boolean).join(" · "))}</p></div>
-        <div class="tl-acoes"><a class="btn btn-gelo btn-pequeno" href="prof-turmas.html#turmas">${icone("lapis")}Informar em Turmas e alunos</a></div></li>`).join("")}</ul></section>` : ""}`;
+        <div class="tl-acoes"><a class="btn btn-gelo btn-pequeno" href="prof-turmas.html#turmas">${icone("lapis")}Informar em Turmas</a></div></li>`).join("")}</ul></section>` : ""}`;
     main.querySelector("#ver-encerradas").addEventListener("change", (e) => { estado.encerradas = e.target.checked; desenhar(); });
   };
   desenhar();

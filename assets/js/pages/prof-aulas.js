@@ -1,4 +1,4 @@
-// prof-aulas.html: Aulas e materiais.
+// prof-aulas.html: Minhas disciplinas.
 // • Biblioteca (#biblioteca): disciplinas permanentes e suas aulas, com a apresentação em Board
 //   (envio do PDF), arquivos e links. Fica salva para usar todo semestre.
 // A programação de cada turma (liberar aulas, Board da turma) fica na página da turma (prof-turma.html).
@@ -23,7 +23,7 @@ areaProfessor("aulas", async (ctx, main) => {
 
   const desenhar = () => {
     main.innerHTML = `
-      <div class="saudacao"><div><h1>Aulas e materiais</h1><p>Sua biblioteca de aulas por disciplina, para usar em todo semestre. Para liberar aulas a uma turma, abra a turma.</p></div></div>
+      <div class="saudacao"><div><h1>Minhas disciplinas</h1><p>Sua biblioteca de aulas por disciplina, para usar em todo semestre. Para liberar aulas a uma turma, abra a turma.</p></div></div>
       <div id="aba" class="aba-pilha"></div>`;
     abaBiblioteca(main.querySelector("#aba"));
   };
