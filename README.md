@@ -54,7 +54,7 @@ Entra com uma das contas de professor. Menu: **Início**, **Turmas**, **Minhas d
 - O Board é o do repositório `saulojardimise/board`, copiado em `board/` e ligado ao Firebase do site (sem login anônimo: o aluno entra com o e-mail institucional).
 
 **Página da turma** (Turmas → Abrir turma), em quatro abas:
-- **Aulas:** as aulas da disciplina para esta turma. Liberar uma aula libera a aula e todos os materiais (sem datas nem prazos por aula; prazos só nas listas). "Nova aula" cria a aula na biblioteca da disciplina (com Board já enviado, PDF novo, notebook .ipynb, links) e já a coloca na turma.
+- **Aulas:** as aulas da disciplina para esta turma. Liberar uma aula libera a aula e todos os materiais (sem datas nem prazos por aula; prazos só nas listas). A turma não cria aula do nada: as aulas vêm das aulas padrão da disciplina (Minhas disciplinas). **Ajustar nesta turma** tira o Board ou um material, ou acrescenta arquivos e links (notebook .ipynb, PDF, link, vídeo) só para aquela turma (`programacao.ocultos`, `extras`, `semBoard`); a aula padrão não muda. Ao encerrar, o registro guarda a aula como ficou na turma.
 - **Dias e horários:** pedidos ao criar ou editar a turma (cada dia com início e fim).
 - **Alunos:** matriculados (matrícula, curso, e-mail, WhatsApp), presença, aulas vistas, atividades feitas e média; pedidos de acesso desta turma para aprovar ou recusar.
 - **Presença:** conta quando o aluno abre o Board da turma durante a aula (entre "Iniciar aula" e "Concluir"). Fica em `frequencia/<board>__<aluno>`.

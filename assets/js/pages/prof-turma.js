@@ -7,7 +7,6 @@ import {
   atividadesDaTurma, idNota, lerHistorico, aprovarEm, recusarEm, removerDaTurma, listarAvisos, publicarAviso, apagarAviso, frequenciaDaTurma,
 } from "../lib/prof-dados.js";
 import { mesclar, idProgramacao, linkFolha } from "../lib/programacao.js";
-import { montarEditorAula } from "../lib/editor-aula.js";
 import { montarProgramacao } from "../lib/prog-turma.js";
 import { textoAgenda as diasTexto } from "../lib/agenda.js";
 import { esc, icone, avatarHTML, formatarNota, dataCurta, dataRelativa, partesAviso } from "../lib/ui.js";
@@ -44,7 +43,7 @@ areaProfessor("turmas", async (ctx, main) => {
     try { t.programa = disc.programa; await salvarTurma(t.id, t); programa = t.programa; setTimeout(() => avisar("Conteúdo programático copiado da disciplina."), 300); }
     catch (e) { console.error(e); t.programa = ""; }
   }
-  const estado = { editando: null };
+  const estado = { editando: null, abertos: new Set() };
 
   // ---------- dados derivados ----------
   const aulasDisc = () => biblioteca.filter((a) => disc && a.disciplinaId === disc.id).sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
@@ -123,33 +122,9 @@ areaProfessor("turmas", async (ctx, main) => {
     }
     if (!disc) { el.innerHTML = '<section class="cartao"><p class="vazio">Ligue a turma a uma disciplina para montar as aulas.</p></section>'; return; }
     el.innerHTML = `
-      <div class="barra-nova"><button class="btn btn-principal" type="button" id="nova-aula">${icone("novo")}Nova aula</button></div>
-      <div id="editor-aula"></div>
+      <p class="legenda">As aulas vêm das aulas padrão de <a href="prof-aulas.html">${esc(disc.nome)}</a>, em Minhas disciplinas. Para uma aula nova, crie lá; para mudar algo só nesta turma, use <strong>Ajustar nesta turma</strong>.</p>
       <div id="prog-lista"></div>`;
-    const abrir = (aula) => {
-      estado.editando = aula?.id || "nova";
-      montarEditorAula(el.querySelector("#editor-aula"), {
-        aula, disciplina: disc, programacao, turma: {},
-        numero: Math.max(0, ...aulasDisc().map((x) => Number(x.numero) || 0)) + 1,
-        emUso: (mat, aulaId) => biblioteca.some((x) => x.id !== aulaId && x.board?.material === mat),
-        aoCancelar: () => { estado.editando = null; desenhar(); },
-        aoSalvar: async (salva, extra) => {
-          const ant = biblioteca.find((x) => x.id === salva.id);
-          if (ant) Object.assign(ant, salva); else biblioteca.push(salva);
-          if (extra) { // nova aula: já entra na programação desta turma
-            const p = { turma: t.id, aula: salva.id, disciplinaId: disc.id, status: extra.liberar ? "liberada" : "oculta", prazos: {} };
-            await salvarProgramacao(p);
-            programacao.push({ ...p, id: idProgramacao(t.id, salva.id) });
-          }
-          estado.editando = null;
-          avisar(ant ? "Aula salva." : extra?.liberar ? "Aula criada e liberada para a turma." : "Aula criada. Ela está oculta até você liberar.");
-          desenhar();
-        },
-      });
-      el.querySelector("#nova-aula").hidden = true;
-    };
-    el.querySelector("#nova-aula").addEventListener("click", () => abrir(null));
-    montarProgramacao(el.querySelector("#prog-lista"), { t, lista: aulasDisc(), programacao, aoMudar: desenhar, aoEditar: abrir });
+    montarProgramacao(el.querySelector("#prog-lista"), { t, lista: aulasDisc(), programacao, aoMudar: desenhar, abertos: estado.abertos });
   }
 
   // =================== ALUNOS ===================

@@ -691,3 +691,27 @@ dl.dados dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .hor-lista .hor-hora { min-width: 84px; font-weight: 800; color: var(--cobalto); }
 .hor-lista small { display: block; color: var(--texto-3); }
 @media (max-width: 760px) { .quadro-horarios { display: none; } .hor-lista { display: block; } }
+
+/* ajustes da aula só nesta turma */
+.painel-ajuste { margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--gelo); display: grid; gap: 12px; }
+.aj-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.aj-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--linha); }
+.aj-item strong { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.aj-item small { display: block; color: var(--texto-3); }
+.aj-item.tirado { background: transparent; border-style: dashed; }
+.aj-item.tirado strong { text-decoration: line-through; color: var(--texto-3); }
+.aj-campos { display: grid; grid-template-columns: minmax(170px, auto) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: center; margin-top: 6px; }
+.aj-campos [hidden] { display: none !important; }
+.aj-campos .aj-arquivo { justify-self: start; max-width: 100%; overflow: hidden; }
+.aj-campos .aj-arquivo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { .aj-campos { grid-template-columns: 1fr; } }
+.aj-campos select, .aj-campos input:not([type=file]) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #C9D8EE; border-radius: 12px; background: #fff; font: inherit; font-size: 15px; color: var(--tinta); }
+.aj-campos select:focus, .aj-campos input:focus { outline: 0; border-color: var(--cobalto); box-shadow: 0 0 0 3px rgba(10, 92, 255, .15); }
+.aj-campos { grid-template-columns: minmax(200px, .9fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; }
+.aj-campos .aj-arquivo { min-height: 44px; justify-self: stretch; justify-content: center; }
+.prog-item { align-items: start !important; }
+.prog-item .interruptor { margin-top: 6px; }
+.prog-item .mini-capa, .prog-item .interruptor { align-self: start !important; }
+.aj-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+.aj-campos [type=submit] { justify-self: end; }
+@media (max-width: 760px) { .aj-campos { grid-template-columns: 1fr !important; } .aj-campos [type=submit] { justify-self: stretch; } }

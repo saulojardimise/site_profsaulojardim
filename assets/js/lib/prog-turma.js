@@ -3,7 +3,9 @@
 // Usada em Minhas disciplinas → Programação e na página da turma.
 import { avisar } from "./prof-shell.js";
 import { salvarProgramacao } from "./prof-dados.js";
-import { idProgramacao, linkFolha } from "./programacao.js";
+import { idProgramacao, linkFolha, ajustarNaTurma, chaveMaterial } from "./programacao.js";
+import { enviarNotebook, apagarArquivo, linkNotebook, LIMITE_NOTEBOOK } from "./prof-dados.js";
+import { TIPOS } from "./editor-aula.js";
 import { esc, icone } from "./ui.js";
 
 const boardFolhas = () => import("../../../board/assets/js/lib/folhas-api.js");
@@ -13,12 +15,14 @@ const boardFolhas = () => import("../../../board/assets/js/lib/folhas-api.js");
  * @param op.lista      aulas da biblioteca da disciplina da turma (em ordem)
  * @param op.programacao lista de programação (todas as turmas; é atualizada aqui)
  * @param op.aoMudar    redesenhar a página
- * @param op.aoEditar   (aula) → abrir a edição da aula (opcional)
+ * Cada aula pode ser ajustada SÓ nesta turma (tirar o Board ou um material, pôr arquivos a mais);
+ * a aula padrão, em Minhas disciplinas, não muda.
  */
 export function montarProgramacao(el, op) {
   const { t, lista, programacao } = op;
   const progDe = (aulaId) => programacao.find((p) => p.turma === t.id && p.aula === aulaId);
   const nLib = lista.filter((a) => progDe(a.id)?.status === "liberada").length;
+  const abertos = op.abertos || (op.abertos = new Set()); // painéis "Ajustar" abertos (sobrevivem ao redesenho)
   el.innerHTML = `
     <div class="barra-lote">
       <p class="tl-principal"><strong>${nLib} de ${lista.length}</strong> ${lista.length === 1 ? "aula liberada" : "aulas liberadas"}</p>
@@ -27,24 +31,55 @@ export function montarProgramacao(el, op) {
     ${lista.length ? `<ul class="lista-alunos">${lista.map((a) => {
       const p = progDe(a.id) || {};
       const lib = p.status === "liberada";
-      const boardOk = a.board && p.folha && p.folhaMaterial === a.board.material;
+      const aj = ajustarNaTurma(a, p);
+      const boardOk = aj.board && p.folha && p.folhaMaterial === aj.board.material;
+      const nAj = (p.ocultos || []).length + (p.extras || []).length + (p.semBoard ? 1 : 0);
       return `<li class="cartao prog-item${lib ? " liberada" : ""}" data-aula="${esc(a.id)}">
-        ${a.board?.capa ? `<img class="mini-capa" src="${esc(a.board.capa)}" alt="">` : `<span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
+        ${aj.board?.capa ? `<img class="mini-capa" src="${esc(aj.board.capa)}" alt="">` : `<span class="mini-capa mini-capa-vazia" aria-hidden="true"><small>Aula</small>${esc(String(a.numero ?? "").padStart(2, "0"))}</span>`}
         <div class="prog-corpo">
           <p class="ativ-titulo">Aula ${esc(a.numero ?? "")} · ${esc(a.titulo)}</p>
-          <p class="legenda">${lib ? "Liberada: a turma vê a aula e todos os materiais" : "Oculta para os alunos"}${(a.materiais || []).length ? ` · ${a.materiais.length} ${a.materiais.length === 1 ? "material" : "materiais"}` : ""}${a.board ? "" : " · sem Board"}</p>
+          <p class="legenda">${lib ? "Liberada: a turma vê a aula e todos os materiais" : "Oculta para os alunos"}${aj.materiais.length ? ` · ${aj.materiais.length} ${aj.materiais.length === 1 ? "material" : "materiais"}` : ""}${aj.board ? "" : " · sem Board"}${nAj ? ` · <strong>${nAj} ${nAj === 1 ? "ajuste" : "ajustes"} só nesta turma</strong>` : ""}</p>
           <div class="prog-botoes">
-            ${a.board ? (boardOk
+            ${aj.board ? (boardOk
               ? `<a class="btn btn-principal btn-pequeno" href="${esc(linkFolha(p.folha))}" target="_blank" rel="noopener">${icone("play")}Apresentar</a>`
               : `<button class="btn btn-principal btn-pequeno" type="button" data-preparar>${icone("play")}${p.folha ? "Atualizar Board da turma" : "Preparar Board da turma"}</button>`) : ""}
             <a class="btn btn-gelo btn-pequeno" href="aula.html?id=${encodeURIComponent(a.id)}&t=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${icone("olho")}Ver como aluno</a>
-            ${op.aoEditar ? `<button class="btn btn-gelo btn-pequeno" type="button" data-editar-aula>${icone("lapis")}Editar aula</button>` : ""}
+            <button class="btn btn-gelo btn-pequeno" type="button" data-ajustar aria-expanded="${abertos.has(a.id)}">${icone("lapis")}Ajustar nesta turma</button>
             <span class="legenda salvo" aria-live="polite"></span>
           </div>
+          ${abertos.has(a.id) ? painelAjuste(a, p) : ""}
         </div>
         <label class="interruptor"><input type="checkbox" data-campo="liberada"${lib ? " checked" : ""}><span>${lib ? "Liberada" : "Liberar"}</span></label>
       </li>`;
     }).join("")}</ul>` : '<section class="cartao"><p class="vazio">Esta disciplina ainda não tem aulas.</p></section>'}`;
+
+  // ---------- ajustes só desta turma ----------
+  function painelAjuste(a, p) {
+    const ocultos = new Set(p.ocultos || []);
+    const linha = (rotulo, sub, acao, ativo) => `<li class="aj-item${ativo ? "" : " tirado"}"><div><strong>${rotulo}</strong><small>${sub}</small></div>${acao}</li>`;
+    return `<div class="painel-ajuste">
+      <p class="legenda">Vale só para esta turma. A aula padrão, em Minhas disciplinas, não muda.</p>
+      <ul class="aj-lista">
+        ${a.board ? linha(`${icone("slides")} Apresentação (Board)`, p.semBoard ? "Tirada desta turma" : `${esc(a.board.paginas)} páginas`,
+          `<button class="btn btn-gelo btn-pequeno" type="button" data-aj-board>${p.semBoard ? "Pôr de volta" : "Tirar desta turma"}</button>`, !p.semBoard) : ""}
+        ${(a.materiais || []).map((m) => { const k = chaveMaterial(m), fora = ocultos.has(k); return linha(esc(m.titulo || m.tipo), fora ? "Tirado desta turma" : esc(TIPOS.find((x) => x.id === m.tipo)?.rotulo || m.tipo),
+          `<button class="btn btn-gelo btn-pequeno" type="button" data-aj-mat="${esc(k)}">${fora ? "Pôr de volta" : "Tirar desta turma"}</button>`, !fora); }).join("")}
+        ${(p.extras || []).map((m, k) => linha(`${esc(m.titulo || m.tipo)} <span class="selo">Só nesta turma</span>`, esc(TIPOS.find((x) => x.id === m.tipo)?.rotulo || m.tipo),
+          `<button class="btn btn-perigo btn-pequeno" type="button" data-aj-tira-extra="${k}">${icone("lixo")}<span>Excluir</span></button>`, true)).join("")}
+      </ul>
+      <form class="aj-novo" novalidate>
+        <p class="ativ-titulo">Adicionar arquivo ou link só para esta turma</p>
+        <div class="aj-campos">
+          <select name="tipo" aria-label="Tipo">${TIPOS.filter((x) => x.id !== "board").map((x) => `<option value="${x.id}">${x.rotulo}</option>`).join("")}</select>
+          <input name="titulo" maxlength="120" placeholder="Título (ex.: Lista extra)" aria-label="Título">
+          <input name="url" maxlength="1000" placeholder="https://…" aria-label="Link" hidden>
+          <label class="btn btn-gelo btn-pequeno aj-arquivo">${icone("upload")}<span>Escolher .ipynb</span><input type="file" name="arquivo" accept=".ipynb,application/x-ipynb+json,application/json" class="sr-only"></label>
+          <button class="btn btn-principal btn-pequeno" type="submit">${icone("novo")}Adicionar</button>
+        </div>
+        <p class="erro" role="alert" hidden></p>
+      </form>
+    </div>`;
+  }
 
   async function gravarProg(aula, mudancas) {
     const atual = progDe(aula.id) || { turma: t.id, aula: aula.id, status: "oculta", prazos: {} };
@@ -70,7 +105,48 @@ export function montarProgramacao(el, op) {
       catch (e) { console.error(e); info.textContent = "Não foi possível salvar"; }
     };
     li.querySelector("[data-campo=liberada]").addEventListener("change", (e) => salvarAgora({ status: e.target.checked ? "liberada" : "oculta" }, true));
-    li.querySelector("[data-editar-aula]")?.addEventListener("click", () => op.aoEditar(a));
+    li.querySelector("[data-ajustar]").addEventListener("click", () => { if (abertos.has(a.id)) abertos.delete(a.id); else abertos.add(a.id); op.aoMudar(); });
+    const p0 = () => progDe(a.id) || {};
+    li.querySelector("[data-aj-board]")?.addEventListener("click", () => salvarAgora({ semBoard: !p0().semBoard }, true));
+    li.querySelectorAll("[data-aj-mat]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.ajMat, set = new Set(p0().ocultos || []);
+      if (set.has(k)) set.delete(k); else set.add(k);
+      salvarAgora({ ocultos: [...set] }, true);
+    }));
+    li.querySelectorAll("[data-aj-tira-extra]").forEach((b) => b.addEventListener("click", async () => {
+      const extras = [...(p0().extras || [])], [fora] = extras.splice(Number(b.dataset.ajTiraExtra), 1);
+      await salvarAgora({ extras }, true);
+      if (fora?.arquivo) apagarArquivo(fora.arquivo).catch(() => {});
+    }));
+    const fn = li.querySelector(".aj-novo");
+    if (fn) {
+      const tipoNb = () => fn.tipo.value === "notebook";
+      const pintar = () => { fn.url.hidden = tipoNb(); fn.querySelector(".aj-arquivo").hidden = !tipoNb(); };
+      fn.tipo.addEventListener("change", pintar); pintar();
+      fn.arquivo.addEventListener("change", () => { const f = fn.arquivo.files?.[0]; fn.querySelector(".aj-arquivo span").textContent = f ? f.name : "Escolher .ipynb"; if (f && !fn.titulo.value) fn.titulo.value = f.name.replace(/\.ipynb$/i, ""); });
+      fn.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const er = fn.querySelector(".erro"); er.hidden = true;
+        const falha = (m) => { er.textContent = m; er.hidden = false; };
+        const novo = { tipo: fn.tipo.value, titulo: fn.titulo.value.trim(), url: fn.url.value.trim() };
+        const btn = fn.querySelector("[type=submit]"); btn.disabled = true;
+        try {
+          if (tipoNb()) {
+            const arq = fn.arquivo.files?.[0];
+            if (!arq) { btn.disabled = false; return falha("Escolha o arquivo .ipynb."); }
+            info.textContent = "Enviando o notebook…";
+            const r = await enviarNotebook(arq);
+            Object.assign(novo, { arquivo: r.id, nome: r.nome, url: linkNotebook(r.id), titulo: novo.titulo || r.nome.replace(/\.ipynb$/i, "") });
+          } else if (!/^https?:\/\//i.test(novo.url)) { btn.disabled = false; return falha("O link precisa começar com https://."); }
+          if (!novo.titulo) novo.titulo = TIPOS.find((x) => x.id === novo.tipo)?.rotulo || "Material";
+          await salvarAgora({ extras: [...(p0().extras || []), novo] }, true);
+          avisar("Adicionado só nesta turma.");
+        } catch (e) {
+          console.error(e); btn.disabled = false;
+          falha(e.code === "nb/tipo" ? "Escolha um arquivo .ipynb." : e.code === "nb/grande" ? `O notebook passa de ${LIMITE_NOTEBOOK / 1048576} MB.` : e.code === "nb/invalido" ? "Esse arquivo não parece um notebook." : "Não foi possível adicionar.");
+        }
+      });
+    }
     li.querySelector("[data-preparar]")?.addEventListener("click", async (ev) => {
       const b = ev.currentTarget; b.disabled = true; info.textContent = "Preparando o Board…";
       try {

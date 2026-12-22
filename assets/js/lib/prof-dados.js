@@ -2,7 +2,7 @@
 import { fb } from "./firebase.js";
 import { emailInstitucional } from "./auth.js";
 import { normalizarAluno } from "./aluno-dados.js";
-import { mesclar, idProgramacao } from "./programacao.js";
+import { mesclar, idProgramacao, ajustarNaTurma } from "./programacao.js";
 
 const lista = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 const agoraISO = () => new Date().toISOString();
@@ -65,11 +65,12 @@ export async function encerrarTurma(t, { disciplina, aulas, programacao }) {
     programa: t.programa || disciplina?.programa || "",
     aulas: aulas.map((a) => {
       const p = progDe(a.id) || {};
+      const aj = ajustarNaTurma(a, p);
       return {
         id: a.id, numero: a.numero ?? 0, titulo: a.titulo || "", descricao: a.descricao || "", cor: a.cor || "marinho",
-        board: a.board ? { material: a.board.material, paginas: a.board.paginas || 0, titulo: a.board.titulo || "" } : null,
-        materiais: (a.materiais || []).map((m) => ({ tipo: m.tipo, titulo: m.titulo || "", url: m.url || "", ...(m.arquivo ? { arquivo: m.arquivo, nome: m.nome || "" } : {}) })),
-        liberada: p.status === "liberada", folha: p.folha || "", folhaMaterial: p.folhaMaterial || "",
+        board: aj.board ? { material: aj.board.material, paginas: aj.board.paginas || 0, titulo: aj.board.titulo || "" } : null,
+        materiais: aj.materiais.map((m) => ({ tipo: m.tipo, titulo: m.titulo || "", url: m.url || "", ...(m.arquivo ? { arquivo: m.arquivo, nome: m.nome || "" } : {}) })),
+        liberada: p.status === "liberada", folha: aj.board ? p.folha || "" : "", folhaMaterial: aj.board ? p.folhaMaterial || "" : "",
       };
     }),
     encerrada_em: agora,
@@ -221,6 +222,11 @@ export function salvarProgramacao(p) {
     data: p.data || "", hora: String(p.hora || "").slice(0, 40),
     prazos: Object.fromEntries(Object.entries(p.prazos || {}).filter(([, v]) => v)),
     folha: p.folha || "", folhaMaterial: p.folhaMaterial || "",
+    // ajustes só desta turma
+    ocultos: (p.ocultos || []).map(String).slice(0, 50),
+    extras: (p.extras || []).slice(0, 30).map((m) => ({ tipo: m.tipo, titulo: String(m.titulo || "").slice(0, 120), url: String(m.url || "").trim().slice(0, 1000),
+      ...(m.arquivo ? { arquivo: String(m.arquivo), nome: String(m.nome || "").slice(0, 160) } : {}) })),
+    semBoard: !!p.semBoard,
     atualizado_em: agoraISO(),
   };
   return gravar("programacao", idProgramacao(p.turma, p.aula), d);
