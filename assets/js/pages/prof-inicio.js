@@ -1,15 +1,16 @@
-// prof.html: Início do professor — aula de hoje (Apresentar agora), solicitações e entregas para corrigir.
+// prof.html: Início do professor — aulas de hoje (pelos dias e horários das turmas), minha agenda da semana,
+// solicitações de acesso e entregas para corrigir.
 import { areaProfessor, contarSolicitacoes, atualizarContadorSolic, avisar } from "../lib/prof-shell.js";
 import { listarAulas, listarListas, listarNotas, listarProgresso, paraCorrigir, aprovarEm, recusarEm, rotuloTurma } from "../lib/prof-dados.js";
-import { aulaEmDestaque } from "../lib/dados.js";
-import { esc, icone, urlSegura, dataLonga, dataCurta, hojeISO } from "../lib/ui.js";
+import { DIAS, faixa, aulasDaSemana } from "../lib/agenda.js";
+import { esc, icone, urlSegura } from "../lib/ui.js";
 
 areaProfessor("inicio", async (ctx, main) => {
   const [aulas, listas, notas, progresso] = await Promise.all([listarAulas(), listarListas(), listarNotas(), listarProgresso()]);
   const corrigir = paraCorrigir(ctx.alunos, ctx.turmas, aulas, listas, progresso, notas);
-  const publicadas = aulas.filter((a) => a.status === "publicada");
-  const hoje = hojeISO();
-  const proximas = aulas.filter((a) => a.data && a.data >= hoje).sort((a, b) => a.data.localeCompare(b.data));
+  const semana = aulasDaSemana(ctx.turmas);
+  const agora = new Date(), diaHoje = String(agora.getDay());
+  const deHoje = semana.filter((x) => x.dia === diaHoje);
 
   const desenhar = () => {
     const solic = ctx.alunos.filter((a) => !a.bloqueado).flatMap((a) => a.pendentes.map((t) => ({ aluno: a, turma: t })));
@@ -19,13 +20,13 @@ areaProfessor("inicio", async (ctx, main) => {
       <div class="metricas">
         <a class="metrica" href="prof-turmas.html#solicitacoes"><span class="metrica-num">${solic.length}</span><span>${solic.length === 1 ? "solicitação pendente" : "solicitações pendentes"}</span></a>
         <a class="metrica" href="prof-entregas.html"><span class="metrica-num">${corrigir.length}</span><span>${corrigir.length === 1 ? "entrega para corrigir" : "entregas para corrigir"}</span></a>
-        <a class="metrica" href="prof-aulas.html"><span class="metrica-num">${publicadas.length}</span><span>${publicadas.length === 1 ? "aula publicada" : "aulas publicadas"}</span></a>
+        <a class="metrica" href="prof-horarios.html"><span class="metrica-num">${deHoje.length}</span><span>${deHoje.length === 1 ? "aula hoje" : "aulas hoje"}</span></a>
         <a class="metrica" href="prof-turmas.html#alunos"><span class="metrica-num">${ctx.alunos.filter((a) => a.aprovadas.length).length}</span><span>alunos com acesso</span></a>
       </div>
       <div class="paineis">
-        ${painelAula(aulas, ctx)}
+        ${painelHoje(deHoje, semana, aulas, agora)}
         ${painelSolicitacoes(solic, ctx)}
-        ${painelProximas(proximas, ctx)}
+        ${painelAgenda(semana, diaHoje)}
         ${painelCorrigir(corrigir)}
       </div>`;
     main.querySelectorAll("[data-aprovar],[data-recusar]").forEach((b) => b.addEventListener("click", async () => {
@@ -40,27 +41,49 @@ areaProfessor("inicio", async (ctx, main) => {
   desenhar();
 });
 
-function painelAula(aulas, ctx) {
-  const d = aulaEmDestaque(aulas);
-  if (!d) return `<section class="painel painel-aula"><div class="painel-aula-faixa">${icone("calendario")}<span>Aula de hoje</span></div>
-    <div class="painel-aula-corpo"><p class="vazio">Nenhuma aula liberada com data. Libere as aulas na programação da turma.</p><a class="btn btn-principal" href="prof-aulas.html#programacao">Programação das turmas ${icone("seta")}</a></div></section>`;
-  const { aula, tipo } = d;
-  const t = ctx.turmaDe(aula.turma);
-  const board = (aula.materiais || []).find((m) => m.tipo === "board");
-  const quando = [dataLonga(aula.data), aula.hora].filter(Boolean).join(" · ");
-  return `<section class="painel painel-aula" aria-labelledby="t-hoje">
-    <div class="painel-aula-faixa">${icone("calendario")}<span id="t-hoje">${{ hoje: "Aula de hoje", proxima: "Próxima aula", ultima: "Última aula" }[tipo]}</span></div>
+const nomeDia = Object.fromEntries(DIAS.map(([d, , n]) => [d, n]));
+const curtoDia = Object.fromEntries(DIAS.map(([d, c]) => [d, c]));
+const turmaTxt = (t) => [t.instituicao, t.nome].filter(Boolean).join(" · ");
+const quanto = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}`);
+
+function painelHoje(deHoje, semana, aulas, agora) {
+  const min = agora.getHours() * 60 + agora.getMinutes();
+  const dataTxt = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  // a próxima aula da semana (para quando hoje não tem)
+  const d0 = agora.getDay();
+  const proxima = semana.map((x) => ({ x, falta: ((Number(x.dia) - d0 + 7) % 7 || 7) })).sort((a, b) => a.falta - b.falta || a.x.iniMin - b.x.iniMin)[0]?.x;
+  const item = (x) => {
+    const estado = min >= x.iniMin && min < x.fimMin ? ["agora", "Agora"] : min < x.iniMin ? ["depois", `Daqui a ${quanto(x.iniMin - min)}`] : ["passou", "Já foi"];
+    // Board para apresentar: a última aula liberada da turma que tem Board da turma
+    const comBoard = aulas.filter((a) => a.turma === x.t.id && a.status === "publicada" && a.folha).sort((a, b) => (b.numero ?? 0) - (a.numero ?? 0))[0];
+    const board = comBoard?.materiais.find((m) => m.tipo === "board");
+    return `<li class="hoje-item ${estado[0]}">
+      <div class="hoje-hora"><strong>${esc(faixa({ ini: x.ini, fim: x.fim }))}</strong><span class="selo ${estado[0] === "agora" ? "selo-ok" : estado[0] === "passou" ? "selo-cinza" : "selo-gelo"}">${estado[1]}</span></div>
+      <div class="hoje-txt"><p class="linha-titulo">${esc(x.t.disciplina)}</p><p class="linha-sub">${esc(turmaTxt(x.t))}</p>
+        <div class="botoes-linha">
+          ${board ? `<a class="btn btn-principal btn-pequeno" href="${esc(urlSegura(board.url))}" target="_blank" rel="noopener">${icone("play")}Apresentar aula ${esc(comBoard.numero ?? "")}</a>` : ""}
+          <a class="btn btn-gelo btn-pequeno" href="prof-turma.html?id=${encodeURIComponent(x.t.id)}">Abrir turma</a>
+        </div></div>
+    </li>`;
+  };
+  return `<section class="painel painel-hoje" aria-labelledby="t-hoje">
+    <div class="painel-aula-faixa">${icone("calendario")}<span id="t-hoje">Aulas de hoje</span><small>${esc(dataTxt)}</small></div>
     <div class="painel-aula-corpo">
-      <h2>${esc(aula.disciplina || t?.disciplina || aula.titulo)}</h2>
-      <p class="subtitulo">Aula ${esc(aula.numero ?? "")} — ${esc(aula.titulo)}</p>
-      <div class="quando">${quando ? `<span class="data">${icone("calendario")}${esc(quando)}</span>` : ""}${t?.nome ? `<span class="chip-turma">${esc(t.nome)}</span>` : ""}
-        <span class="selo ${aula.status === "publicada" ? "selo-ok" : "selo-aviso"}">${aula.status === "publicada" ? "Publicada" : "Rascunho"}</span></div>
-      <div class="acoes">
-        ${board ? `<a class="btn btn-principal btn-apresentar" href="${esc(urlSegura(board.url))}" target="_blank" rel="noopener">${icone("play")}Apresentar agora</a>`
-          : `<a class="btn btn-principal" href="prof-aulas.html#programacao">${aula.board ? "Preparar Board da turma" : "Ver programação"}</a>`}
-        <a class="btn btn-gelo" href="prof-aulas.html#programacao">Programação da turma</a>
-      </div>
+      ${deHoje.length ? `<ul class="hoje-lista">${deHoje.map(item).join("")}</ul>`
+        : `<p class="vazio">Nenhuma aula hoje.${proxima ? ` A próxima é <strong>${esc(nomeDia[proxima.dia])}, ${esc(faixa({ ini: proxima.ini, fim: proxima.fim }))}</strong>: ${esc(proxima.t.disciplina)} (${esc(turmaTxt(proxima.t))}).` : " Informe os dias e horários de cada turma em Turmas → Editar."}</p>`}
     </div>
+  </section>`;
+}
+
+function painelAgenda(semana, diaHoje) {
+  const dias = DIAS.filter(([d]) => semana.some((x) => x.dia === d));
+  return `<section class="painel" aria-labelledby="t-ag">
+    <div class="painel-topo">${icone("horarios")}<h2 id="t-ag">Minha agenda de aulas</h2></div>
+    ${dias.length ? `<ul class="agenda-semana">${dias.map(([d]) => `<li class="${d === diaHoje ? "hoje" : ""}">
+        <span class="agenda-dia">${esc(curtoDia[d])}${d === diaHoje ? "<small>hoje</small>" : ""}</span>
+        <ul>${semana.filter((x) => x.dia === d).map((x) => `<li><a href="prof-turma.html?id=${encodeURIComponent(x.t.id)}"><span class="agenda-hora">${esc(faixa({ ini: x.ini, fim: x.fim }))}</span><span><strong>${esc(x.t.disciplina)}</strong><small>${esc(turmaTxt(x.t))}</small></span></a></li>`).join("")}</ul>
+      </li>`).join("")}</ul>` : '<p class="vazio" style="padding:18px 4px">Nenhuma turma com dias e horários. Informe em Turmas → Editar.</p>'}
+    <div class="painel-pe"><a class="link-seta" href="prof-horarios.html">Quadro de horários ${icone("seta")}</a></div>
   </section>`;
 }
 
@@ -78,20 +101,6 @@ function painelSolicitacoes(solic, ctx) {
         </span>
       </div></li>`).join("")}</ul>` : '<p class="vazio" style="padding:18px 4px">Nenhuma solicitação pendente.</p>'}
     <div class="painel-pe"><a class="link-seta" href="prof-turmas.html#solicitacoes">Ver solicitações ${icone("seta")}</a></div>
-  </section>`;
-}
-
-function painelProximas(proximas, ctx) {
-  return `<section class="painel" aria-labelledby="t-prox">
-    <div class="painel-topo">${icone("aulas")}<h2 id="t-prox">Próximas aulas</h2></div>
-    ${proximas.length ? `<ul class="linhas">${proximas.slice(0, 4).map((a) => `
-      <li><a class="linha-item" href="prof-aulas.html#programacao">
-        <span class="ladrilho" aria-hidden="true">${esc(String(a.numero ?? "").padStart(2, "0"))}</span>
-        <span class="linha-txt"><span class="linha-titulo" style="display:block">${esc(a.titulo)}</span>
-          <span class="linha-sub" style="display:block">${esc([dataCurta(a.data), ctx.turmaDe(a.turma)?.disciplina].filter(Boolean).join(" · "))}${a.status !== "publicada" ? " · rascunho" : ""}</span></span>
-        ${icone("chevron", "icone chevron")}
-      </a></li>`).join("")}</ul>` : '<p class="vazio" style="padding:18px 4px">Nenhuma aula futura marcada.</p>'}
-    <div class="painel-pe"><a class="link-seta" href="prof-aulas.html">Minhas disciplinas ${icone("seta")}</a></div>
   </section>`;
 }
 
