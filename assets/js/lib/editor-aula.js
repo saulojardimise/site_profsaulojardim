@@ -57,7 +57,7 @@ export function montarEditorAula(caixa, op) {
   async function desenharBoard() {
     const el = caixa.querySelector("#bloco-board"); if (!el) return;
     const b = est.r.board;
-    const opcoes = [["nenhum", "Sem apresentação"], ["existente", "Usar um Board já enviado"], ["pdf", "Enviar PDF novo"]];
+    const opcoes = [["nenhum", "Sem apresentação"], ["existente", "Usar um Board já enviado"], ["pdf", "Enviar PDF novo"], ["branco", "Criar Board em branco"]];
     el.innerHTML = `
       ${b ? `<div class="board-atual">
           ${b.capa ? `<img class="capa-board" src="${esc(b.capa)}" alt="Primeira página">` : ""}
@@ -66,7 +66,7 @@ export function montarEditorAula(caixa, op) {
             <button class="btn btn-gelo btn-pequeno" type="button" id="tirar-board">${icone("x")}Tirar da aula</button></div></div>
         </div>` : ""}
       <div class="opcoes-board" role="radiogroup" aria-label="Apresentação">
-        ${opcoes.filter(([v]) => !(b && v === "nenhum")).map(([v, t]) => `<label class="check check-simples"><input type="radio" name="modo-board" value="${v}"${est.modoBoard === v ? " checked" : ""}><span>${b && v !== "nenhum" ? (v === "pdf" ? "Trocar por PDF novo" : "Trocar por outro Board já enviado") : t}</span></label>`).join("")}
+        ${opcoes.filter(([v]) => !(b && v === "nenhum")).map(([v, t]) => `<label class="check check-simples"><input type="radio" name="modo-board" value="${v}"${est.modoBoard === v ? " checked" : ""}><span>${b && v !== "nenhum" ? ({ pdf: "Trocar por PDF novo", branco: "Trocar por Board em branco" }[v] || "Trocar por outro Board já enviado") : t}</span></label>`).join("")}
       </div>
       <div id="board-extra"></div>`;
     el.querySelectorAll("[name=modo-board]").forEach((r) => r.addEventListener("change", () => { est.modoBoard = r.value; desenharBoard(); }));
@@ -113,6 +113,23 @@ export function montarEditorAula(caixa, op) {
           txt.textContent = "Não foi possível converter este PDF. Confira se o arquivo abre normalmente e tente de novo.";
           ev.target.disabled = false;
         }
+      });
+    } else if (est.modoBoard === "branco") {
+      extra.innerHTML = `<div class="pedir-linha"><button class="btn btn-principal btn-pequeno" type="button" id="criar-branco">${icone("novo")}Criar Board em branco</button></div>
+        <p class="legenda">Começa com uma página em branco. Depois, em "Abrir no Board", você acrescenta páginas em branco e de vídeo.</p>`;
+      extra.querySelector("#criar-branco").addEventListener("click", async (ev) => {
+        const titulo = f.titulo.value.trim();
+        if (!titulo) { avisar("Dê um título à aula antes: ele vai na capa do Board.", "erro"); f.titulo.focus(); return; }
+        ev.currentTarget.disabled = true;
+        try {
+          const M = await boardMat();
+          const novo = await M.criarBoardEmBranco(titulo);
+          if (est.boardNovo) await M.excluirMaterial(est.boardNovo).catch(() => {}); // troca feita antes de salvar a aula
+          est.boardNovo = novo.id;
+          est.r.board = { material: novo.id, paginas: 1, capa: novo.capa, titulo };
+          est.boards = null; est.modoBoard = "atual";
+          avisar("Board em branco criado."); desenharBoard();
+        } catch (e) { console.error(e); avisar("Não foi possível criar o Board. Tente de novo.", "erro"); desenharBoard(); }
       });
     } else extra.innerHTML = "";
   }

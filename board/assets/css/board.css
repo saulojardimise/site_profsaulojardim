@@ -64,3 +64,79 @@ h1, h2, h3, .page-title, .section-title { font-family: var(--serif); font-weight
 
 .folha-alerta { color: #9A5B00 !important; font-weight: 700; margin-top: 2px; }
 .btn.mini.perigo { color: #B42318; }
+
+/* ---------- formas (círculo, retângulo, triângulo) ---------- */
+.lousa[data-ferramenta="forma"] .lousa-stage { touch-action: none; cursor: crosshair; }
+.lousa[data-ferramenta="forma"] .lousa-layer > * { pointer-events: none; }
+.formas-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+.tool.tool-formas { position: relative; }
+.tool-formas .forma-ico { display: grid; place-items: center; }
+.tool-formas .forma-ico svg { width: 18px; height: 18px; }
+.forma-caret { position: absolute; right: 4px; bottom: 4px; width: 0; height: 0; border-left: 6px solid transparent; border-bottom: 6px solid currentColor; opacity: .45; }
+.formas-menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 45; display: grid; grid-template-columns: repeat(3, 76px); gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 34px -14px rgba(11,27,58,.35); }
+.formas-menu[hidden] { display: none; }
+.formas-menu button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); font: 500 .74rem var(--sans); cursor: pointer; }
+.formas-menu button svg { width: 26px; height: 26px; }
+.formas-menu button:hover { background: var(--blush-soft); }
+.formas-menu button[aria-checked="true"] { background: var(--blush-soft); border-color: var(--blush); }
+.formas-menu small { grid-column: 1 / -1; text-align: center; color: var(--ink-2); font-size: .7rem; }
+@media (pointer: coarse) { .formas-menu small { display: none; } }
+
+/* ---------- cores num botão só ---------- */
+.cores-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+.cores-wrap:has(> .cores[hidden]) { display: none; }
+.tool.tool-cor { position: relative; }
+.cor-atual { width: 22px; height: 22px; border-radius: 50%; background: var(--c, #c0392b); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--line); }
+.cor-atual.is-branco { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--ink-3, #999); }
+.cores-wrap .cores { display: none; }
+.cores-wrap.aberto .cores:not([hidden]) { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 45; display: grid; grid-template-columns: repeat(4, 34px); gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 34px -14px rgba(11,27,58,.35); }
+.tools .cores-wrap .cor, .cores-wrap .cor { width: 34px; height: 34px; }
+
+/* ---------- Vídeo do YouTube no Board ---------- */
+.lousa-vids { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.lousa-video { position: absolute; pointer-events: auto; background: #111; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 24px rgba(11,27,58,.18); }
+.lousa-video .lv-player, .lousa-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.lv-capa { position: absolute; inset: 0; border: 0; padding: 0; cursor: pointer; background: #111 center / cover no-repeat; display: grid; place-items: center; }
+.lv-play { width: 68px; height: 48px; border-radius: 14px; background: #a9d8fa; box-shadow: 0 4px 18px rgba(0,0,0,.35); position: relative; transition: transform .15s; }
+.lv-play::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-35%, -50%); border-style: solid; border-width: 10px 0 10px 17px; border-color: transparent transparent transparent #0b1b3a; }
+.lv-capa:hover .lv-play { transform: scale(1.06); }
+.lv-trava { position: absolute; inset: 0; display: none; align-items: flex-end; justify-content: flex-start; padding: 8px; z-index: 2; cursor: not-allowed; }
+.lv-trava span { font: 600 .72rem var(--sans); background: rgba(11,27,58,.72); color: #f4f8ff; border-radius: 999px; padding: 4px 10px; opacity: 0; transition: opacity .2s; }
+.is-travado .lv-trava { display: flex; }
+.is-travado .lv-trava:hover span, .is-travado .lv-trava:active span { opacity: 1; }
+.is-travado .lv-capa { cursor: default; }
+.lousa-video.precisa-toque::after, .vs-caixa.precisa-toque::after { content: "▶  Toque para assistir com a turma"; position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(11,27,58,.55); color: #fff; font: 600 1rem var(--sans); cursor: pointer; }
+.lv-fora { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 600 1rem var(--sans); text-decoration: none; background: #0b1b3a; }
+.lousa[data-modo="ajustar"] .lousa-vids { display: none; }
+.video-sobre { width: min(960px, 94vw); padding: 0; border: 0; border-radius: 18px; background: #0b1b3a; color: #f4f8ff; overflow: hidden; }
+.video-sobre::backdrop { background: rgba(11,27,58,.6); }
+.video-sobre .vs-topo { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; font-family: var(--sans); }
+.video-sobre .vs-x { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(244,248,255,.12); color: #f4f8ff; font-size: 1.4rem; cursor: pointer; }
+.video-sobre.is-travado .vs-x { display: none; }
+.video-sobre .vs-caixa { position: relative; aspect-ratio: 16 / 9; border-radius: 0; box-shadow: none; }
+
+/* ---------- Páginas em branco (montagem do Board) ---------- */
+.mat-paginas-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
+.mat-paginas-acoes .hint { margin: 0; }
+.mat-paginas-acoes .btn { width: auto; padding: 0 26px; }
+.pg-lugar { display: flex; gap: 12px; }
+.pg-lugar .field { flex: 1; min-width: 0; }
+.pg-lugar #pg-qual-campo { flex: 0 0 96px; }
+.mat-paginas .lousa-pg.is-branca .lousa-stage { outline: 1px dashed #a9d8fa; }
+.pg-excluir { position: absolute; right: -4px; top: -12px; z-index: 5; font: 600 .72rem var(--sans); border: 0; border-radius: 999px; padding: 3px 10px; background: #eaf2ff; color: #0a4fd9; cursor: pointer; }
+.pg-excluir:hover { background: #a9d8fa; color: #0b1b3a; }
+
+/* ---------- trocar de Board durante a aula ---------- */
+.troca-wrap { position: relative; display: inline-flex; flex-shrink: 0; }
+.troca-wrap[hidden], .troca-menu[hidden] { display: none; }
+.troca-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 45; display: grid; gap: 4px; width: min(340px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 34px -14px rgba(11,27,58,.35); }
+.troca-menu b { padding: 6px 10px 2px; font-size: .8rem; color: var(--ink-2); }
+.troca-menu button { display: grid; gap: 2px; text-align: left; padding: 10px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 .9rem/1.3 var(--sans); cursor: pointer; }
+.troca-menu button:hover { background: var(--blush-soft); }
+.troca-menu button small { font-weight: 500; color: var(--ink-3); }
+
+/* celular: a barra tem várias linhas; os menus abrem logo abaixo dela, centralizados, sem sair da tela */
+@media (max-width: 899px) {
+  .formas-wrap, .cores-wrap, .troca-wrap { position: static; }
+  .formas-menu, .troca-menu, .cores-wrap.aberto .cores:not([hidden]) { top: calc(100% - 4px); left: 50%; right: auto; transform: translateX(-50%); }
+}

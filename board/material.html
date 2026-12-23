@@ -45,6 +45,11 @@
   </section>
 
   <h2 class="section-title mat-original">Original</h2>
+  <div class="mat-paginas-acoes">
+    <button class="btn btn-soft" type="button" id="btn-pg-branca"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#plus"/></svg>Página em branco</button>
+    <button class="btn btn-soft" type="button" id="btn-pg-video">▶&nbsp; Página de vídeo</button>
+    <p class="hint">Páginas novas entram em todas as cópias das turmas.</p>
+  </div>
 
   <div class="apresentacao" id="apres">
   <div class="lousa-bar" id="bar">
@@ -57,6 +62,15 @@
       <button type="button" class="tool" data-tool="digitar" aria-pressed="true" title="Digitar nos campos">Aa</button>
       <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
       <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
+      <span class="formas-wrap">
+        <button type="button" class="tool tool-formas" data-tool="forma" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" title="Formas: círculo, retângulo e triângulo (arraste na página)"><span class="forma-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="formas-menu" role="menu" aria-label="Escolha a forma" hidden>
+          <button type="button" role="menuitemradio" data-forma="circulo" title="Círculo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg><span>Círculo</span></button>
+          <button type="button" role="menuitemradio" data-forma="retangulo" title="Retângulo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg><span>Retângulo</span></button>
+          <button type="button" role="menuitemradio" data-forma="triangulo" title="Triângulo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 4.5 20.5 19h-17z"/></svg><span>Triângulo</span></button>
+          <small>Shift: forma perfeita</small>
+        </span>
+      </span>
       <span class="tam" role="group" aria-label="Tamanho da letra e do traço">
         <button type="button" class="tool tool-tam" id="menor" title="Menor (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <select class="tam-sel" id="tam-val" aria-label="Tamanho da letra" title="Tamanho da letra (clique para escolher)"></select>
@@ -66,7 +80,10 @@
       <button type="button" class="tool" data-tool="borracha" aria-pressed="false" title="Borracha: toque no traço, texto, ✓/✗ ou imagem para apagar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#eraser"/></svg></button>
       <button type="button" class="tool tool-certo" data-tool="certo" aria-pressed="false" title="Marcar certo (✓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5l5.5 5.5L20.5 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
-      <span class="cores" id="cores" hidden></span>
+      <span class="cores-wrap">
+        <button type="button" class="tool tool-cor" aria-haspopup="menu" aria-expanded="false" title="Cor"><span class="cor-atual"></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="cores" id="cores" role="menu" aria-label="Cores" hidden></span>
+      </span>
       <span class="tool-sep"></span>
       <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
       <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>
@@ -101,6 +118,37 @@
   </section>
   <footer class="foot"><span class="eyebrow">Board · grátis e de código aberto</span></footer>
 </main>
+<dialog class="sheet" id="dlg-pg" aria-labelledby="pg-titulo">
+  <form class="sheet-form" id="f-pg" novalidate>
+    <div class="sheet-head">
+      <div><span class="eyebrow">Board</span><h2 id="pg-titulo">Página em branco</h2></div>
+      <button class="icon-x" type="button" data-close aria-label="Fechar"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#x"/></svg></button>
+    </div>
+    <div class="pv-body form">
+      <div class="field" id="pg-video-campo" hidden>
+        <label for="pg-video">Link do vídeo no YouTube</label>
+        <input class="input" id="pg-video" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+        <p class="hint">O vídeo ocupa a página inteira. Na aula, você dá o play e ele toca também no aparelho dos alunos, sem som.</p>
+      </div>
+      <div class="pg-lugar">
+        <div class="field">
+          <label for="pg-onde">Onde ela entra</label>
+          <select class="input" id="pg-onde"><option value="depois">Depois da página</option><option value="antes">Antes da página</option><option value="fim">No final do Board</option></select>
+        </div>
+        <div class="field" id="pg-qual-campo">
+          <label for="pg-qual">Número</label>
+          <input class="input" id="pg-qual" type="number" inputmode="numeric" min="1" step="1" autocomplete="off">
+        </div>
+      </div>
+      <p class="hint" id="pg-resumo" aria-live="polite"></p>
+      <div class="alert" id="pg-alert" role="alert"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-soft" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="pg-ok">Acrescentar página</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="sheet" id="dlg-link" aria-labelledby="lk-title">
   <form class="sheet-form" id="f-link" novalidate>
     <div class="sheet-head">

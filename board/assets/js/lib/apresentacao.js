@@ -35,17 +35,17 @@ export function ligarApresentacao(lousa) {
   };
   const numero = () => {
     const l = paginas(), n = atual();
-    const total = Number(l[l.length - 1]?.dataset.n) || l.length;
-    if (seguindo()) { // número REAL da página do professor e total real
-      $("pg-ir").value = String(n); $("pg-ir").disabled = true;
+    const total = Number(l[l.length - 1]?.dataset.pos) || l.length;
+    if (seguindo()) { // número da página do professor e total real
+      $("pg-ir").value = String(lousa.posDe(n)); $("pg-ir").disabled = true;
       $("pg-tot").textContent = `/ ${total}`;
       $("pg-ant").disabled = true; $("pg-prox").disabled = true;
       return;
     }
     $("pg-ir").disabled = false;
     const i = Math.max(0, l.findIndex((x) => Number(x.dataset.n) === n));
-    if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.n ?? i + 1);
-    $("pg-tot").textContent = `/ ${Number(l[l.length - 1]?.dataset.n) || l.length}`;
+    if (document.activeElement !== $("pg-ir")) $("pg-ir").value = String(l[i]?.dataset.pos ?? i + 1);
+    $("pg-tot").textContent = `/ ${total}`;
     $("pg-ant").disabled = i <= 0;
     $("pg-prox").disabled = i >= l.length - 1;
   };
@@ -74,6 +74,15 @@ export function ligarApresentacao(lousa) {
   }
 
   $("btn-tela").addEventListener("click", entrar);
+  // veio de outro Board que estava em tela cheia: continua em tela cheia
+  // (o navegador só aceita a tela cheia de verdade depois de um toque; até lá ela ocupa a página)
+  try {
+    if (sessionStorage.getItem("board_tela") === "1") {
+      sessionStorage.removeItem("board_tela");
+      entrar();
+      document.addEventListener("click", () => { if (ativa() && !document.fullscreenElement) box.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); }, { once: true });
+    }
+  } catch {}
   $("btn-sair-tela").addEventListener("click", sair);
   // digitar a página e apertar Enter (funciona na tela cheia e fora dela)
   const ir = $("pg-ir");
@@ -84,7 +93,7 @@ export function ligarApresentacao(lousa) {
     e.preventDefault();
     if (seguindo()) return;
     const l = paginas(), n = parseInt(ir.value, 10);
-    const alvo = l.find((x) => Number(x.dataset.n) === n) || (n > 0 ? l[l.length - 1] : null);
+    const alvo = l.find((x) => Number(x.dataset.pos) === n) || (n > 0 ? l[l.length - 1] : null);
     if (alvo) irPara(alvo.dataset.n);
     else toastPagina();
     ir.blur();

@@ -1,8 +1,9 @@
 import { usuario, sair, toast, friendlyError, registerSW, setTitle, esc, icon, copiar, pronto, param } from "../lib/core.js";
-import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial } from "../lib/materiais-api.js";
+import { carregarMaterial, atualizarMaterial, salvarCampos, excluirMaterial, adicionarPaginaBranca, excluirPaginaBranca } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, ligarTamanho } from "../lib/lousa.js";
-import { criarFolha, folhasDoMaterial, excluirFolhasDoMaterial, excluirFolha } from "../lib/folhas-api.js";
+import { montarLousa, CORES, CORES_MARCA, ligarTamanho, ligarFormas, ligarCores, ytInfo } from "../lib/lousa.js";
+import { ligarVideosBoard } from "../lib/video-board.js";
+import { criarFolha, folhasDoMaterial, excluirFolhasDoMaterial, excluirFolha, ajustarLiberadas } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -23,11 +24,12 @@ function info() {
 function pintarCores() {
   const marca = ferramenta === "marca";
   const lista = marca ? CORES_MARCA : CORES;
-  $("cores").hidden = !(ferramenta === "caneta" || marca);
+  const inicial = marca ? CORES_MARCA.amarelo : CORES.azul;
+  $("cores").hidden = !(ferramenta === "caneta" || ferramenta === "forma" || marca);
   $("pen-hint").hidden = !((ferramenta === "caneta" || marca) && matchMedia("(pointer: coarse)").matches);
-  $("cores").innerHTML = Object.entries(lista).map(([nome, c], i) =>
-    `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${i === 0}"></button>`).join("");
-  if (marca) lousa.setCorMarca(Object.values(lista)[0]); else lousa.setCor(Object.values(lista)[0]);
+  $("cores").innerHTML = Object.entries(lista).map(([nome, c]) =>
+    `<button type="button" class="cor" data-cor="${c}" title="${nome}" aria-label="${nome}" style="--c:${c}" aria-pressed="${c === inicial}"></button>`).join("");
+  if (marca) lousa.setCorMarca(inicial); else lousa.setCor(inicial);
 }
 
 function pedirLink(atual = {}) {
@@ -63,6 +65,8 @@ else {
 }
 
 if (mat) {
+  let folhas = [];
+  let contarNaAula = async () => {};
   setTitle(mat.titulo);
   $("titulo").value = mat.titulo;
   const crescer = () => { const t = $("titulo"); t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
@@ -79,6 +83,78 @@ if (mat) {
   });
   pintarCores();
   ligarApresentacao(lousa);
+
+  ligarCores(document.querySelector(".cores-wrap"));
+  ligarFormas(lousa, document.querySelector(".formas-wrap"));
+  ligarVideosBoard($("paginas"), { prof: true }); // aqui, fora da aula: só para testar
+
+  // ---------- páginas em branco / página de vídeo ----------
+  const dlgPg = $("dlg-pg");
+  let pgVideo = false;
+  // posição que a página nova vai ocupar (1 = primeira), ou null se o número não existe no Board
+  const novaPos = () => {
+    const total = mat.paginasDados.length, onde = $("pg-onde").value, num = Number($("pg-qual").value);
+    if (onde === "fim") return total + 1;
+    return Number.isInteger(num) && num >= 1 && num <= total ? num + (onde === "depois" ? 1 : 0) : null;
+  };
+  const pintarLugar = () => {
+    const total = mat.paginasDados.length, pos = novaPos();
+    $("pg-qual-campo").hidden = $("pg-onde").value === "fim";
+    $("pg-resumo").textContent = pos ? `A página nova será a ${pos} de ${total + 1}.` : `Digite um número de 1 a ${total}.`;
+    if (pos) $("pg-alert").className = "alert";
+  };
+  $("pg-onde").addEventListener("change", pintarLugar);
+  $("pg-qual").addEventListener("input", pintarLugar);
+  $("pg-qual").addEventListener("focus", () => $("pg-qual").select());
+  const abrirPg = (video) => {
+    pgVideo = video;
+    $("pg-titulo").textContent = video ? "Página de vídeo" : "Página em branco";
+    $("pg-video-campo").hidden = !video;
+    $("pg-video").value = "";
+    $("pg-alert").className = "alert";
+    $("pg-onde").value = "depois";
+    $("pg-qual").max = mat.paginasDados.length;
+    $("pg-qual").value = lousa.posDe(lousa.paginaVisivel()) || 1; // começa na página que está na tela
+    pintarLugar();
+    dlgPg.showModal();
+    if (video) setTimeout(() => $("pg-video").focus(), 50);
+  };
+  $("btn-pg-branca").addEventListener("click", () => abrirPg(false));
+  $("btn-pg-video").addEventListener("click", () => abrirPg(true));
+  dlgPg.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", () => dlgPg.close()));
+  $("f-pg").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = $("pg-video").value.trim();
+    if (pgVideo && !ytInfo(url)) { $("pg-alert").className = "alert err show"; $("pg-alert").textContent = "Cole o link de um vídeo do YouTube (ex.: https://youtu.be/…)."; return; }
+    const pos = novaPos();
+    if (!pos) { $("pg-alert").className = "alert err show"; $("pg-alert").textContent = `Esta página não existe. Digite um número de 1 a ${mat.paginasDados.length}.`; $("pg-qual").focus(); return; }
+    $("pg-ok").disabled = true;
+    try {
+      const pg = await adicionarPaginaBranca(mat, { pos, video: pgVideo ? url : null });
+      await contarNaAula(mat.paginasDados.length + 1);
+      try { sessionStorage.setItem("board_ir_pagina", String(pg.n)); } catch {}
+      toast(pgVideo ? "Página de vídeo acrescentada." : "Página em branco acrescentada.");
+      setTimeout(() => location.reload(), 500);
+    } catch (err) { toast(friendlyError(err)); $("pg-ok").disabled = false; }
+  });
+  // páginas em branco podem sair (as do arquivo importado, não)
+  document.querySelectorAll(".lousa-pg.is-branca").forEach((sec) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pg-excluir"; b.textContent = "Excluir página";
+    b.addEventListener("click", async () => {
+      if (!confirm(`Excluir a página ${sec.dataset.pos}? Ela sai também das cópias das turmas.`)) return;
+      const n = Number(sec.dataset.n), ant = mat.paginasDados[Number(sec.dataset.pos) - 2] || mat.paginasDados[1];
+      try { await excluirPaginaBranca(mat, n); await ajustarLiberadas(folhas, n, ant?.n ?? null); await contarNaAula(mat.paginasDados.length - 1); toast("Página excluída."); setTimeout(() => location.reload(), 500); }
+      catch (err) { toast(friendlyError(err)); }
+    });
+    sec.append(b);
+  });
+  // voltou do "acrescentar": vai direto para a página nova
+  try {
+    const ir = Number(sessionStorage.getItem("board_ir_pagina"));
+    sessionStorage.removeItem("board_ir_pagina");
+    if (ir) setTimeout(() => document.querySelector(`.lousa-pg[data-n="${ir}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+  } catch {}
 
   // modo: testar ou ajustar campos e links
   document.querySelectorAll("button[data-modo]").forEach((b) => b.addEventListener("click", () => {
@@ -113,7 +189,7 @@ if (mat) {
   $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
   $("limpar").addEventListener("click", () => {
     const n = lousa.paginaVisivel();
-    if (confirm(`Limpar tudo o que foi feito na página ${n}?`)) lousa.limparPagina(n);
+    if (confirm(`Limpar tudo o que foi feito na página ${lousa.posDe(n)}?`)) lousa.limparPagina(n);
   });
   addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest("input, [contenteditable]")) { e.preventDefault(); lousa.desfazer(); }
@@ -138,6 +214,10 @@ if (mat) {
     site.listarTurmas().catch(() => []), site.listarBiblioteca().catch(() => []), site.listarProgramacao().catch(() => []),
   ]);
   const aulaDoBoard = biblioteca.find((a) => a.board?.material === mat.id);
+  // as aulas que usam este Board mostram quantas páginas ele tem
+  contarNaAula = async (paginas) => {
+    for (const a of biblioteca.filter((x) => x.board?.material === mat.id)) await site.salvarAulaBiblioteca(a.id, { ...a, board: { ...a.board, paginas } }, a).catch((err) => console.error(err));
+  };
   const rotulo = (t) => [t.instituicao, t.disciplina, t.nome, t.semestre].filter(Boolean).join(" · ");
   const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   // disciplina da turma (a turma antiga sem disciplina ligada entra pelo nome)
@@ -164,7 +244,6 @@ if (mat) {
   };
   $("nova-turma").addEventListener("change", desenharAulas);
 
-  let folhas = [];
   const status = (f) => (f.concluida ? `<span class="done-pill">${icon("check")}Concluída</span>`
     : f.reabrir || f.preparada ? `<span class="done-pill prep">Preparado</span>` : `<span class="done-pill warn">Em andamento</span>`);
   // onde cada cópia está: turma e aula (pela programação)

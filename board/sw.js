@@ -2,14 +2,14 @@
 // Ao publicar uma versão nova, aumente o número abaixo.
 // O cache "board-paginas" (imagens das páginas dos Boards) NUNCA é apagado aqui:
 // ele é cuidado por materiais-api.js (até 15 Boards, renovado quando o material muda).
-const CACHE = "board-site-v10";
+const CACHE = "board-site-v11";
 const SHELL = [
   "./", "index.html", "material.html", "f.html", "manifest.webmanifest",
   "assets/css/brand.css", "assets/css/app.css", "assets/css/board.css",
   "assets/icons/sprite.svg", "assets/icons/icon.svg", "assets/icons/icon-192.png",
   "assets/js/config.js",
   "assets/js/lib/apresentacao.js", "assets/js/lib/core.js", "assets/js/lib/firebase.js", "assets/js/lib/folhas-api.js",
-  "assets/js/lib/lousa.js", "assets/js/lib/materiais-api.js", "assets/js/lib/partilha.js",
+  "assets/js/lib/lousa.js", "assets/js/lib/materiais-api.js", "assets/js/lib/partilha.js", "assets/js/lib/video-board.js",
   "assets/js/pages/folha.js", "assets/js/pages/material.js",
 ];
 const MANTER = new Set([CACHE, "board-paginas"]);

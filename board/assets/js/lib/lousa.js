@@ -9,7 +9,7 @@
 //     selos: [{ id, n, x, y, tipo: "certo"|"errado", s }] }
 // Coordenadas de textos e selos: frações da página (s = tamanho, 1 = normal).
 // Traços: caminho SVG no viewBox 1000 × (1000·h/w).
-// Imagens coladas (só no Board do aluno, pela professora) ficam fora do estado:
+// Imagens coladas (só no Board do aluno, pelo professor) ficam fora do estado:
 //   [{ id, n, x, y, w, ar, src }] — x, y, w em frações da página; ar = altura/largura da imagem.
 // ============================================================
 const NS = "http://www.w3.org/2000/svg";
@@ -18,12 +18,29 @@ const rid = () => Math.random().toString(36).slice(2, 9);
 /** Espessura do traço no viewBox (1000 de largura): caneta 3.2, marca-texto 22, vezes o tamanho escolhido. */
 const espessura = (tipo, s) => +((tipo === "marca" ? 22 : 3.2) * (Number(s) || 1)).toFixed(2);
 export const CORES = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", verde: "#2e7d4f", rosa: "#e0569b", branco: "#ffffff" };
-/** Cores da parte escrita (campos de resposta e texto livre). Vermelho é o padrão. */
-export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", branco: "#ffffff" };
+/** Cores da parte escrita (campos de resposta e texto livre). Vermelho é o padrão gravado (o que não tem cor gravada é vermelho). */
+export const CORES_TEXTO = { vermelho: "#c0392b", azul: "#1f5fbf", preto: "#1e1b1b", rosa: "#e0569b", branco: "#ffffff" };
 const COR_TEXTO_PADRAO = CORES_TEXTO.vermelho;
 const estiloCor = (c) => (c && c !== COR_TEXTO_PADRAO ? `color:${esc(c)};` : "");
 const rgbHex = (v) => { const m = String(v).match(/\d+/g); return m && m.length >= 3 ? "#" + m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, "0")).join("") : v; };
-/** Texto do botão de um link: o que a professora escreveu, ou ▶ Vídeo / 🔗 Link. */
+/** Vídeo do YouTube: { id, inicio } (ou null se o link não é do YouTube). */
+export function ytInfo(url) {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.replace(/^www\.|^m\./, "");
+    let id = null;
+    if (h === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (/(^|\.)youtube(-nocookie)?\.com$/.test(h)) id = u.searchParams.get("v") || (u.pathname.match(/^\/(embed|shorts|live|v)\/([^/?#]+)/) || [])[2];
+    if (!id || !/^[\w-]{6,20}$/.test(id)) return null;
+    const t = u.searchParams.get("t") || u.searchParams.get("start") || "";
+    const m = String(t).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const inicio = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+    return { id, inicio };
+  } catch { return null; }
+}
+/** Link de vídeo grande o bastante para tocar dentro da página (senão vira botão que abre o vídeo por cima). */
+export const videoNaPagina = (l) => !!ytInfo(l.url) && l.w >= 0.3 && l.h >= 0.2;
+/** Texto do botão de um link: o que o professor escreveu, ou ▶ Vídeo / 🔗 Link. */
 export const rotuloLink = (l) => l.t || (/youtu\.?be|vimeo|\.mp4/i.test(l.url || "") ? "▶ Vídeo" : "🔗 Link");
 /** Altura (fração da página) a partir da qual o campo vira caixa de várias linhas. */
 const CAIXA_MIN = 0.1;
@@ -67,16 +84,65 @@ const SVG_SELO = {
   errado: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/></svg>`,
 };
 
+/** Cores num botão só: mostra a cor atual; tocar abre as opções, escolher fecha. */
+export function ligarCores(wrap) {
+  if (!wrap) return;
+  const btn = wrap.querySelector(".tool-cor"), menu = wrap.querySelector(".cores"), bola = wrap.querySelector(".cor-atual");
+  const abrir = (sim) => { wrap.classList.toggle("aberto", sim); btn.setAttribute("aria-expanded", String(sim)); };
+  const sync = () => {
+    const sel = menu.querySelector('[data-cor][aria-pressed="true"]') || menu.querySelector("[data-cor]");
+    if (!sel) return;
+    bola.style.setProperty("--c", sel.dataset.cor);
+    bola.classList.toggle("is-branco", /^#f{3,6}$/i.test(sel.dataset.cor));
+    btn.title = `Cor: ${sel.title || ""}`.trim();
+  };
+  new MutationObserver(sync).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+  sync();
+  btn.addEventListener("pointerdown", (e) => e.preventDefault()); // não tira o cursor do texto
+  btn.addEventListener("click", () => abrir(!wrap.classList.contains("aberto")));
+  menu.addEventListener("click", (e) => { if (e.target.closest("[data-cor]")) setTimeout(() => abrir(false), 0); });
+  document.addEventListener("pointerdown", (e) => { if (wrap.classList.contains("aberto") && !wrap.contains(e.target)) abrir(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") abrir(false); });
+}
+
+/** Botão "Formas" da barra: escolhe círculo / retângulo / triângulo num menuzinho (a escolha fica lembrada). */
+export function ligarFormas(lousa, wrap) {
+  if (!wrap) return;
+  const btn = wrap.querySelector('[data-tool="forma"]'), menu = wrap.querySelector(".formas-menu");
+  const KF = "board-forma";
+  const escolher = (f) => {
+    lousa.setForma(f);
+    try { localStorage.setItem(KF, f); } catch {}
+    const it = menu.querySelector(`[data-forma="${f}"]`);
+    if (it) wrap.querySelector(".forma-ico").innerHTML = it.querySelector("svg").outerHTML;
+    menu.querySelectorAll("[data-forma]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.forma === f)));
+  };
+  let f0 = "retangulo"; try { f0 = localStorage.getItem(KF) || f0; } catch {}
+  escolher(f0);
+  const abrir = (sim) => { menu.hidden = !sim; btn.setAttribute("aria-expanded", String(sim)); };
+  btn.addEventListener("click", () => abrir(menu.hidden)); // a barra já seleciona a ferramenta; aqui abre/fecha o menu
+  menu.addEventListener("click", (e) => {
+    const it = e.target.closest("[data-forma]");
+    if (!it) return;
+    e.stopPropagation();
+    escolher(it.dataset.forma); abrir(false);
+    if (btn.getAttribute("aria-pressed") !== "true") { btn.click(); abrir(false); }
+  });
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !wrap.contains(e.target)) abrir(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) abrir(false); });
+}
+
 export function montarLousa(raiz, paginas, opcoes = {}) {
   const { aoMudar, aoMudarCampos, aoMudarImagem, pedirLink, somenteLeitura = false, podeImagens = false } = opcoes;
   let ajusteTipo = "campo";                    // no modo ajustar: desenhar "campo" ou "link"
   let modo = opcoes.modo || "testar";          // "testar" | "ajustar"
-  let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | borracha | certo | errado
+  let ferramenta = "digitar";                  // mover | digitar | texto | caneta | marca | forma | borracha | certo | errado
+  let forma = "retangulo";                     // com a ferramenta "forma": retangulo | circulo | triangulo
   let selecionado = null;                      // { tipo: "texto"|"selo"|"traco", id } com a setinha
   let imgSel = null;                           // imagem clicada: só ela mostra mover / tamanho / apagar
-  let cor = CORES.vermelho;
+  let cor = CORES.azul;
   let corMarca = CORES_MARCA.amarelo;
-  let corTexto = COR_TEXTO_PADRAO;
+  let corTexto = CORES_TEXTO.azul;
   let ultimoFoco = null;                       // último campo/texto com o cursor (para a lista de tamanhos)
   let travada = somenteLeitura;
   let estado = { campos: {}, cores: {}, tams: {}, textos: [], tracos: [], selos: [] };
@@ -101,19 +167,35 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   raiz.addEventListener("focusin", (e) => { if (e.target.matches?.(".campo, .texto-livre")) ultimoFoco = e.target; });
   // clicar fora (na página vazia ou em outra ferramenta) esquece o último texto
   raiz.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".campo, .texto-livre")) ultimoFoco = null; }, true);
+  // n = identidade da página (não muda); pos = a ordem em que ela aparece (o número que a pessoa vê)
+  paginas.forEach((p, i) => { p.pos = i + 1; });
   raiz.innerHTML = paginas.map((p) => `
-    <section class="lousa-pg" data-n="${p.n}" aria-label="Página ${p.n}">
-      <span class="lousa-num">${p.n}</span>
+    <section class="lousa-pg${p.branca ? " is-branca" : ""}" data-n="${p.n}" data-pos="${p.pos}" aria-label="Página ${p.pos}">
+      <span class="lousa-num">${p.pos}</span>
       <div class="lousa-stage" style="aspect-ratio:${p.w} / ${p.h};--ar:${(p.w / p.h).toFixed(4)}">
-        <img src="${esc(p.img)}" alt="Página ${p.n}" draggable="false" loading="${p.n > 2 ? "lazy" : "eager"}">
+        <img src="${esc(p.img)}" alt="Página ${p.pos}" draggable="false" loading="${p.pos > 2 ? "lazy" : "eager"}">
         <div class="lousa-imgs"></div>
         <svg class="lousa-ink" viewBox="0 0 1000 ${Math.round(1000 * p.h / p.w)}" preserveAspectRatio="none"></svg>
         <div class="lousa-layer"></div>
+        <div class="lousa-vids"></div>
         <div class="lousa-imgctl"></div>
       </div>
     </section>`).join("");
 
   const stage = (n) => raiz.querySelector(`.lousa-pg[data-n="${n}"] .lousa-stage`);
+  // altura real de cada página (largura ÷ proporção): páginas fora da tela
+  // ficam em espera e o navegador usa essa altura — o pulo direto para uma página cai no lugar certo
+  const medir = () => {
+    // (a largura vem da própria seção, que sempre tem layout — o conteúdo de uma página em espera não tem)
+    for (const p of paginas) {
+      const sec = raiz.querySelector(`.lousa-pg[data-n="${p.n}"]`);
+      const w = sec?.clientWidth;
+      if (w) sec.style.setProperty("--pg-h", `${Math.round(w * p.h / p.w)}px`);
+    }
+  };
+  medir(); requestAnimationFrame(medir);
+  addEventListener("resize", () => requestAnimationFrame(medir));
+  new ResizeObserver(() => requestAnimationFrame(medir)).observe(raiz);
   const altVB = (n) => Math.round(1000 * porN[n].h / porN[n].w);
 
   // ---------- desenho do estado ----------
@@ -134,6 +216,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           <span class="campo-h" data-lh="${i}"></span>
         </div>`).join("");
       svg.innerHTML = "";
+      pintarVideos(n, true);
       return;
     }
     const pw = p.w / p.h; // altura da imagem em % da página = w · ar · (largura/altura da página)
@@ -152,8 +235,9 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
           style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1}">${SVG_SELO[t.tipo === "errado" ? "errado" : "certo"]}</span>`).join("")
       + estado.textos.filter((t) => t.n === n).map((t) => `<div class="texto-livre${classeCor(t.c)}" data-t="${esc(t.id)}" style="left:${t.x * 100}%;top:${t.y * 100}%;--s:${Number(t.s) || 1};${estiloCor(t.c)}"
           ${travada ? "" : 'contenteditable="plaintext-only"'} spellcheck="false">${esc(t.t)}</div>`).join("")
-      + (p.links || []).map((l) => `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"
+      + (p.links || []).map((l, i) => videoNaPagina(l) ? "" : `<a class="lousa-link" href="${esc(l.url)}" target="_blank" rel="noopener"${ytInfo(l.url) ? ` data-vk="${n}:${i}"` : ""}
           style="left:${l.x * 100}%;top:${l.y * 100}%;width:${Math.max(l.w * 100, 6)}%;height:${Math.max(l.h * 100, 6)}%" title="${esc(l.url)}">${esc(rotuloLink(l))}</a>`).join("");
+    pintarVideos(n);
     // imagens coladas ficam embaixo da tinta: dá para riscar e escrever por cima delas
     st.querySelector(".lousa-imgs").innerHTML = imagens.filter((im) => im.n === n).map((im) => `<div class="lousa-img${im.id === imgSel ? " is-sel" : ""}" data-i="${esc(im.id)}"
           style="left:${im.x * 100}%;top:${im.y * 100}%;width:${im.w * 100}%;height:${im.w * im.ar * pw * 100}%">
@@ -172,6 +256,23 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     marcarSelecao(n);
     // respostas compridas: a letra diminui até caber no campo
     requestAnimationFrame(() => layer.querySelectorAll(".campo.is-linha").forEach((el) => { if (el.value) caber(el); }));
+  }
+  // vídeos que tocam dentro da página: camada própria, refeita só quando os links mudam
+  // (assim o vídeo não recomeça a cada letra digitada)
+  function pintarVideos(n, limpar = false) {
+    const box = stage(n)?.querySelector(".lousa-vids");
+    if (!box) return;
+    const lista = limpar ? [] : (porN[n].links || []).map((l, i) => ({ l, i })).filter(({ l }) => videoNaPagina(l));
+    const chave = JSON.stringify(lista.map(({ l, i }) => [i, l.url, l.x, l.y, l.w, l.h]));
+    if (box.dataset.chave === chave) return;
+    box.dataset.chave = chave;
+    box.innerHTML = lista.map(({ l, i }) => {
+      const yt = ytInfo(l.url);
+      return `<div class="lousa-video" data-vk="${n}:${i}" data-url="${esc(l.url)}" style="left:${l.x * 100}%;top:${l.y * 100}%;width:${l.w * 100}%;height:${l.h * 100}%">
+        <button type="button" class="lv-capa" style="background-image:url('https://i.ytimg.com/vi/${esc(yt.id)}/hqdefault.jpg')" aria-label="Assistir ao vídeo"><span class="lv-play" aria-hidden="true"></span></button>
+      </div>`;
+    }).join("");
+    raiz.dispatchEvent(new CustomEvent("videos-pintados", { detail: { n } }));
   }
   const pintarTudo = () => paginas.forEach((p) => pintarPagina(p.n));
 
@@ -276,18 +377,19 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       return;
     }
     if (ferramenta === "texto") return; // o texto nasce no "click" (depois de soltar o botão)
-    if (ferramenta !== "caneta" && ferramenta !== "marca") return;
+    if (ferramenta !== "caneta" && ferramenta !== "marca" && ferramenta !== "forma") return;
     ev.preventDefault();
     try { st.setPointerCapture?.(ev.pointerId); } catch {}
     const f = fracao(ev, st);
     const H = altVB(n);
     const svg = st.querySelector(".lousa-ink");
     const path = document.createElementNS(NS, "path");
-    path.setAttribute("class", ferramenta === "marca" ? "tr-marca" : "tr-caneta");
-    path.setAttribute("stroke", ferramenta === "marca" ? corMarca : cor);
-    path.style.strokeWidth = espessura(ferramenta, tamanho);
+    const tipo = ferramenta === "marca" ? "marca" : "caneta"; // forma = traço de caneta (mesma cor, tamanho, borracha, setinha)
+    path.setAttribute("class", tipo === "marca" ? "tr-marca" : "tr-caneta");
+    path.setAttribute("stroke", tipo === "marca" ? corMarca : cor);
+    path.style.strokeWidth = espessura(tipo, tamanho);
     svg.appendChild(path);
-    riscando = { st, n, H, path, pts: [[f.x * 1000, f.y * H]], tipo: ferramenta };
+    riscando = { st, n, H, path, pts: [[f.x * 1000, f.y * H]], tipo, forma: ferramenta === "forma" ? forma : null };
     path.setAttribute("d", `M${riscando.pts[0][0].toFixed(1)} ${riscando.pts[0][1].toFixed(1)}`);
   });
   // texto livre: cria no clique já terminado, para o navegador não roubar o foco ao soltar o botão
@@ -308,6 +410,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
     if (!riscando) return;
     const f = fracao(ev, riscando.st);
     const p = [f.x * 1000, f.y * riscando.H];
+    if (riscando.forma) { riscando.d = desenharForma(riscando.forma, riscando.pts[0], p, ev.shiftKey); riscando.path.setAttribute("d", riscando.d); return; }
     const u = riscando.pts[riscando.pts.length - 1];
     if (Math.hypot(p[0] - u[0], p[1] - u[1]) < 1.5) return;
     riscando.pts.push(p);
@@ -316,15 +419,43 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
   const terminar = () => {
     if (!riscando) return;
     const r = riscando; riscando = null;
+    if (r.forma && !r.d) { r.path.remove(); return; } // forma: só um toque, sem arrastar → não desenha nada
     if (r.pts.length === 1) r.pts.push([r.pts[0][0] + 0.5, r.pts[0][1] + 0.5]); // um toque vira um ponto
     guardar();
-    const tr = { id: rid(), n: r.n, tipo: r.tipo, cor: r.path.getAttribute("stroke"), d: caminho(r.pts, r.tipo) };
+    const tr = { id: rid(), n: r.n, tipo: r.tipo, cor: r.path.getAttribute("stroke"), d: r.forma ? r.d : caminho(r.pts, r.tipo) };
     if (tamanho !== 1) tr.s = tamanho;
     estado.tracos.push(tr);
     pintarPagina(r.n); avisar();
   };
   raiz.addEventListener("pointerup", terminar);
   raiz.addEventListener("pointercancel", terminar);
+
+  /**
+   * Formas arrastando de um canto ao outro. Só M, L, C e Z (pares x y): a setinha consegue mover.
+   * Shift (computador) = quadrado / círculo / triângulo equilátero.
+   */
+  function desenharForma(tipo, a, b, igual) {
+    let [x0, y0] = a, [x1, y1] = b;
+    if (Math.abs(x1 - x0) < 4 && Math.abs(y1 - y0) < 4) return null; // pequeno demais
+    if (igual) {
+      const lado = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      x1 = x0 + Math.sign(x1 - x0 || 1) * lado;
+      y1 = y0 + Math.sign(y1 - y0 || 1) * (tipo === "triangulo" ? lado * 0.866 : lado);
+    }
+    const f = (v) => v.toFixed(1);
+    if (tipo === "circulo") {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2, k = 0.5523;
+      return `M${f(cx + rx)} ${f(cy)} C${f(cx + rx)} ${f(cy + k * ry)} ${f(cx + k * rx)} ${f(cy + ry)} ${f(cx)} ${f(cy + ry)}`
+        + ` C${f(cx - k * rx)} ${f(cy + ry)} ${f(cx - rx)} ${f(cy + k * ry)} ${f(cx - rx)} ${f(cy)}`
+        + ` C${f(cx - rx)} ${f(cy - k * ry)} ${f(cx - k * rx)} ${f(cy - ry)} ${f(cx)} ${f(cy - ry)}`
+        + ` C${f(cx + k * rx)} ${f(cy - ry)} ${f(cx + rx)} ${f(cy - k * ry)} ${f(cx + rx)} ${f(cy)} Z`;
+    }
+    if (tipo === "triangulo") {
+      const topo = Math.min(y0, y1), base = Math.max(y0, y1);
+      return `M${f((x0 + x1) / 2)} ${f(topo)} L${f(Math.max(x0, x1))} ${f(base)} L${f(Math.min(x0, x1))} ${f(base)} Z`;
+    }
+    return `M${f(x0)} ${f(y0)} L${f(x1)} ${f(y0)} L${f(x1)} ${f(y1)} L${f(x0)} ${f(y1)} Z`;
+  }
 
   /** Pontos → caminho suave (marca-texto: reta horizontal-ish, como um marcador). */
   function caminho(pts, tipo) {
@@ -656,6 +787,7 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       if (imgSel && !["mover", "digitar", "texto"].includes(t)) soltarImagem();
       aplicarClasses();
     },
+    setForma(f) { forma = f; },
     setCor(c) { cor = c; },
     /** Cor da parte escrita: vale para o que for escrito agora e para o texto/campo em que o cursor está. */
     setCorTexto(c, aplicar = true) {
@@ -690,12 +822,15 @@ export function montarLousa(raiz, paginas, opcoes = {}) {
       porN[n].campos.forEach((c) => { delete estado.campos[c.id]; delete estado.cores?.[c.id]; delete estado.tams?.[c.id]; });
       pintarPagina(n); avisar();
     },
+    /** Posição (número que aparece) de uma página e a página de uma posição. */
+    posDe: (n) => porN[n]?.pos ?? n,
+    nDaPos: (pos) => paginas[pos - 1]?.n ?? null,
     paginaVisivel() {
       // a página que está no meio da tela (ou a mais perto dele, se o meio cair no espaço entre duas)
       const meio = innerHeight / 2;
       let melhor = null, dist = Infinity;
       for (const el of raiz.querySelectorAll(".lousa-pg")) {
-        if (!el.getClientRects().length) continue; // escondida (display: none)
+        if (!el.getClientRects().length) continue; // página escondida (aluno seguindo o professor)
         const r = el.getBoundingClientRect();
         const d = r.top <= meio && r.bottom >= meio ? 0 : Math.min(Math.abs(r.top - meio), Math.abs(r.bottom - meio));
         if (d < dist) { dist = d; melhor = el; }

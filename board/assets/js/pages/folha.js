@@ -1,10 +1,11 @@
-import { usuario, garantirLogin, toast, friendlyError, registerSW, setTitle, param, store, avisarSite, pronto, EMBED } from "../lib/core.js";
+import { usuario, garantirLogin, toast, friendlyError, registerSW, setTitle, param, store, avisarSite, pronto, EMBED, esc } from "../lib/core.js";
 import { abrirPartilha } from "../lib/partilha.js";
 import { carregarMaterial } from "../lib/materiais-api.js";
 import { ligarApresentacao } from "../lib/apresentacao.js";
-import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho } from "../lib/lousa.js";
+import { montarLousa, CORES, CORES_MARCA, CORES_TEXTO, ligarTamanho, ligarFormas, ligarCores } from "../lib/lousa.js";
+import { ligarVideosBoard } from "../lib/video-board.js";
 import { imagemParaTexto } from "../lib/firebase.js";
-import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, registrarFrequencia, ouvirImagens, salvarImagem, apagarImagem } from "../lib/folhas-api.js";
+import { carregarFolha, ouvirFolha, ouvirEstado, salvarPagina, concluirFolha, iniciarFolha, excluirFolha, continuarFolha, porPagina, daPagina, vazia, iguais, mesclar, marcarPresenca, ouvirPresenca, marcarProfessor, ouvirProfessor, registrarFrequencia, ouvirImagens, salvarImagem, apagarImagem, marcarVideo, ouvirVideo, folhasDaTurma, irParaBoard, limparTroca, ouvirTroca, professorEstaEm } from "../lib/folhas-api.js";
 
 setTitle("Board");
 registerSW();
@@ -32,8 +33,8 @@ let folha = null, mat = null, lousa = null;
 let ferramenta = "digitar";
 
 // cor escolhida em cada grupo de ferramenta (fica lembrada ao trocar de ferramenta)
-const corEscolhida = { caneta: CORES.vermelho, marca: CORES_MARCA.amarelo, texto: CORES_TEXTO.vermelho };
-const grupoCor = () => (ferramenta === "marca" ? "marca" : ferramenta === "caneta" ? "caneta" : ["digitar", "texto"].includes(ferramenta) ? "texto" : null);
+const corEscolhida = { caneta: CORES.azul, marca: CORES_MARCA.amarelo, texto: CORES_TEXTO.azul };
+const grupoCor = () => (ferramenta === "marca" ? "marca" : ferramenta === "caneta" || ferramenta === "forma" ? "caneta" : ["digitar", "texto"].includes(ferramenta) ? "texto" : null);
 function pintarCores() {
   const g = grupoCor();
   const lista = g === "marca" ? CORES_MARCA : g === "caneta" ? CORES : CORES_TEXTO;
@@ -87,8 +88,10 @@ if (p) {
 
     // ---------- sincronização ----------
     // depois de concluído, o aluno só vê até a página que a professora liberou
-    const limite = !prof && folha.concluida && folha.liberado_ate ? folha.liberado_ate : null;
-    const paginas = limite ? mat.paginasDados.filter((x) => x.n <= limite) : mat.paginasDados;
+    // (liberado_ate guarda o n da página: acrescentar outra no meio não muda o que foi liberado)
+    const posLiberada = () => (folha.liberado_ate ? mat.paginasDados.findIndex((x) => x.n === folha.liberado_ate) + 1 || 1 : null);
+    const limite = !prof && folha.concluida ? posLiberada() : null;
+    const paginas = limite ? mat.paginasDados.slice(0, limite) : mat.paginasDados;
     const total = mat.paginasDados.length;
     const servidor = {};          // n → última versão conhecida no banco
     const timers = {};            // n → gravação agendada
@@ -131,10 +134,12 @@ if (p) {
       },
     });
     pintarCores();
+    ligarCores(document.querySelector(".cores-wrap"));
+    if (prof) ligarFormas(lousa, document.querySelector(".formas-wrap")); else document.querySelector(".formas-wrap").remove();
     ligarApresentacao(lousa);
     // veio de "Continuar da página N" (Meus Alunos): já abre nessa página
     const pagPedida = Number(new URLSearchParams(location.search).get("pagina"));
-    if (pagPedida) setTimeout(() => document.querySelector(`.lousa-pg[data-n="${pagPedida}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+    if (pagPedida) setTimeout(() => document.querySelector(`.lousa-pg[data-pos="${pagPedida}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
     if (limite && limite < total) {
       $("paginas").insertAdjacentHTML("beforeend", `<div class="paginas-trancadas"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#lock"/></svg>
         <b>Páginas ${limite + 1} a ${total}</b><span>O professor libera a continuação na próxima aula.</span></div>`);
@@ -169,7 +174,7 @@ if (p) {
       $("btn-concluir").classList.toggle("is-iniciar", prep);
       $("btn-continuar").hidden = !(prof && trava) || !!folha.reabrir;
       $("btn-lib").hidden = !(prof && trava) || !!folha.reabrir;
-      $("btn-lib").textContent = folha.liberado_ate && folha.liberado_ate < total ? `A turma vê até a página ${folha.liberado_ate} · alterar` : "A turma vê todas as páginas · alterar";
+      $("btn-lib").textContent = posLiberada() && posLiberada() < total ? `A turma vê até a página ${posLiberada()} · alterar` : "A turma vê todas as páginas · alterar";
       // a professora sempre pode mexer; o aluno só enquanto a folha estiver aberta
       if (travaAtual !== (trava && !prof)) { travaAtual = trava && !prof; lousa.setTravada(travaAtual); }
       aoMudarEstado();
@@ -222,6 +227,56 @@ if (p) {
       $("img-file").addEventListener("change", () => { const f = $("img-file").files[0]; if (f) colar(f); $("img-file").value = ""; });
     }
 
+    // ---------- trocar de Board durante a aula ----------
+    // guarda o que falta (até ~5 s) e abre o outro Board no mesmo modo (tela cheia ou não)
+    const abrirBoard = async (novo) => {
+      for (let i = 0; i < 50 && (gravando || Object.keys(timers).length); i++) await new Promise((r) => setTimeout(r, 100));
+      try { if (document.body.classList.contains("em-apresentacao")) sessionStorage.setItem("board_tela", "1"); } catch {}
+      const u = new URL(location.href);
+      u.searchParams.set("id", novo); u.searchParams.delete("pagina");
+      location.replace(u.href);
+    };
+    let pintarTroca = () => {};
+    if (prof && folha.turma) {
+      limparTroca(folha.id).catch(() => {}); // o professor está aqui: a turma fica aqui
+      let outros = [];
+      const wrap = $("troca"), menu = $("troca-menu"), btn = $("btn-troca");
+      const abrir = (sim) => { menu.hidden = !sim; btn.setAttribute("aria-expanded", String(sim)); };
+      pintarTroca = () => { wrap.hidden = !emAula() || !outros.length; if (wrap.hidden) abrir(false); };
+      const listar = async () => {
+        try { outros = (await folhasDaTurma(folha.turma)).filter((x) => x.id !== folha.id); } catch (err) { console.warn("Boards da turma", err); }
+        const estado = (x) => (x.reabrir || (!x.concluida && x.preparada) ? "Ainda não iniciado · inicia ao abrir" : x.concluida ? "Concluído · a turma só consulta" : "Em andamento");
+        menu.innerHTML = "<b>Levar a turma para…</b>" + outros.map((x) => `<button type="button" role="menuitem" data-ir="${esc(x.id)}">${esc(x.titulo)}<small>${estado(x)}</small></button>`).join("");
+        pintarTroca();
+      };
+      listar();
+      btn.addEventListener("click", async () => { if (!menu.hidden) return abrir(false); await listar(); abrir(!wrap.hidden); });
+      document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !wrap.contains(e.target)) abrir(false); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") abrir(false); });
+      menu.addEventListener("click", async (e) => {
+        const x = outros.find((o) => o.id === e.target.closest("[data-ir]")?.dataset.ir);
+        if (!x) return;
+        abrir(false);
+        try {
+          if (x.reabrir || (!x.concluida && x.preparada)) await iniciarFolha(x.id);
+          await limparTroca(x.id);          // troca antiga do outro Board não puxa a turma de volta
+          await irParaBoard(folha.id, x.id);
+          await abrirBoard(x.id);
+        } catch (err) { toast(friendlyError(err)); }
+      });
+    } else if (!prof) {
+      let primeira = true;
+      await ouvirTroca(folha.id, async (x) => {
+        const antiga = primeira; primeira = false;
+        if (!x || x.foiPara === folha.id) return;
+        // aluno que chegou depois da troca: só vai se o professor estiver mesmo no outro Board agora
+        // (senão ele não conseguiria consultar este depois da aula)
+        if (antiga && !(await professorEstaEm(x.foiPara).catch(() => false))) return;
+        toast("O professor abriu outro Board.");
+        abrirBoard(x.foiPara);
+      });
+    }
+
     // ---------- turma segue o professor durante a aula ----------
     if (prof) {
       let guiar = store.get("board_guiar") !== "0";
@@ -249,9 +304,11 @@ if (p) {
       document.addEventListener("visibilitychange", () => avisarProfessor(true));
       addEventListener("pagehide", () => { if (emAula()) marcarProfessor(folha.id, { pagina: lousa.paginaVisivel(), ativo: false, guiar }).catch(() => {}); });
       // Iniciar aula / concluir: avisa na hora, sem esperar o próximo "estou aqui"
-      aoMudarEstado = () => { pintarBotao(); avisarProfessor(true); };
+      aoMudarEstado = () => { pintarBotao(); pintarTroca(); avisarProfessor(true); };
       pintarBotao();
       avisarProfessor(true);
+      // vídeo do YouTube: play, pausa, ponto e legenda vão para a turma
+      ligarVideosBoard($("paginas"), { prof: true, emAula, marcar: (x) => marcarVideo(folha.id, x) });
     } else {
       // frequência: o aluno está com o Board da turma aberto durante a aula
       let presente = false;
@@ -281,13 +338,23 @@ if (p) {
         document.querySelectorAll(".lousa-pg.is-guia").forEach((x) => { if (x !== el) x.classList.remove("is-guia"); });
         el.classList.add("is-guia");
         document.body.classList.add("seguindo");
-        faixa.textContent = `Acompanhando o professor · página ${guia.pagina}`;
+        faixa.textContent = `Acompanhando o professor · página ${lousa.posDe(guia.pagina)}`;
         faixa.hidden = false;
         seguindo = true; paginaGuia = guia.pagina;
         if (mudou) requestAnimationFrame(() => dispatchEvent(new CustomEvent("board:ir", { detail: guia.pagina })));
         dispatchEvent(new Event("board:numero"));
       };
-      await ouvirProfessor(folha.id, (x) => { guia = x; avaliar(); });
+      await ouvirProfessor(folha.id, (x) => {
+        guia = x; avaliar();
+        // o professor está numa página acrescentada depois que este aparelho abriu o Board: busca de novo (uma vez por página)
+        if (guia?.ativo && emAula() && !mat.paginasDados.some((pg) => pg.n === guia.pagina)) {
+          const k = `board_nova_${folha.id}_${guia.pagina}`;
+          try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { return; }
+          abrirBoard(folha.id);
+        }
+      });
+      const profAqui = () => emAula() && !!guia?.ativo && Date.now() - new Date(guia.em).getTime() < 70000;
+      ligarVideosBoard($("paginas"), { prof: false, emAula: profAqui, ouvir: (cb) => ouvirVideo(folha.id, cb) });
       setInterval(avaliar, 10000);               // libera a turma se o professor sumir
       aoMudarEstado = () => { avaliar(); marcarFrequencia(); }; // iniciou / concluiu
       marcarFrequencia();
@@ -319,11 +386,11 @@ if (p) {
         const b = $("presenca");
         b.hidden = false;
         b.classList.toggle("on", !!online);
-        b.textContent = online ? `${nome} está na página ${pres.pagina}` : `${nome} não está com o Board aberto`;
+        b.textContent = online ? `${nome} está na página ${lousa.posDe(pres.pagina)}` : `${nome} não está com o Board aberto`;
         b.disabled = !online;
         if (online) {
           const num = document.querySelector(`.lousa-pg[data-n="${pres.pagina}"] .lousa-num`);
-          if (num) { num.classList.add("aluno-aqui"); num.dataset.quem = `${pres.pagina} · turma aqui`; }
+          if (num) { num.classList.add("aluno-aqui"); num.dataset.quem = `${lousa.posDe(pres.pagina)} · turma aqui`; }
         }
       };
       await ouvirPresenca(folha.id, (x) => { pres = x; pintarPresenca(); });
@@ -343,8 +410,8 @@ if (p) {
       // sugestão: a última página em que alguém escreveu ou riscou
       const est = porPagina(lousa.getEstado(), paginas);
       const usadas = Object.entries(est).filter(([, v]) => !iguais(v, vazia())).map(([n]) => Number(n));
-      const sugestao = folha.liberado_ate || (usadas.length ? Math.max(...usadas) : lousa.paginaVisivel());
-      $("c-ate").innerHTML = mat.paginasDados.map((x) => `<option value="${x.n}" ${x.n === sugestao ? "selected" : ""}>Até a página ${x.n}${x.n === total ? " (todas)" : ""}</option>`).join("");
+      const sugestao = posLiberada() || (usadas.length ? Math.max(...usadas.map(lousa.posDe)) : lousa.posDe(lousa.paginaVisivel()));
+      $("c-ate").innerHTML = mat.paginasDados.map((x, i) => `<option value="${x.n}" ${i + 1 === sugestao ? "selected" : ""}>Até a página ${i + 1}${i + 1 === total ? " (todas)" : ""}</option>`).join("");
       $("c-title").textContent = alterar ? "Páginas liberadas" : "Concluir aula";
       $("c-save").textContent = alterar ? "Salvar" : "Concluir aula";
       dlgC.showModal();
@@ -352,7 +419,7 @@ if (p) {
     $("f-concluir").addEventListener("submit", async (e) => {
       e.preventDefault();
       const ate = Number($("c-ate").value);
-      const liberado = ate >= total ? null : ate;
+      const liberado = ate === mat.paginasDados[total - 1].n ? null : ate;
       $("c-save").disabled = true;
       try {
         await concluirFolha(folha.id, true, liberado);
@@ -407,7 +474,7 @@ if (p) {
     $("undo").addEventListener("click", () => { if (!lousa.desfazer()) toast("Nada para desfazer."); });
     $("limpar").addEventListener("click", () => {
       const n = lousa.paginaVisivel();
-      if (confirm(`Limpar tudo o que foi feito na página ${n}?`)) lousa.limparPagina(n);
+      if (confirm(`Limpar tudo o que foi feito na página ${lousa.posDe(n)}?`)) lousa.limparPagina(n);
     });
     addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.target.closest("input, [contenteditable]")) { e.preventDefault(); lousa.desfazer(); }

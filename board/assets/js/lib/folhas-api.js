@@ -11,6 +11,9 @@
 //                              tracos: {id: {tipo,cor,d}}, selos: {id: {x,y,tipo,s}} }
 // folhas/<id>/imagens/<id>:  { n, x, y, w, ar, src }  (imagem colada pelo professor)
 // folhas/<id>/presenca/aluno: { pagina, ativo, em }
+// folhas/<id>/presenca/video: { k, estado, t, cc, em }  (vídeo do YouTube: a turma acompanha o professor)
+// folhas/<id>/presenca/aula:  { foiPara, em }  (o professor passou para outro Board da turma)
+// liberado_ate = o n (identidade) da última página que a turma vê depois de concluído
 // O estado fica por página e em "mapas" (não listas): professor e aluno
 // escrevem ao mesmo tempo e o banco junta as mudanças sem um apagar o outro.
 // ============================================================
@@ -121,6 +124,14 @@ export async function folhasDoMaterial(materialId) {
   const { fs, F, auth } = await fb();
   const q = F.query(F.collection(fs, "folhas"), F.where("dono", "==", DONO), F.where("material", "==", materialId));
   return ordenar((await F.getDocs(q)).docs.map(daBase));
+}
+
+/** Boards de uma turma (para trocar de um para outro durante a aula). */
+export async function folhasDaTurma(turma) {
+  if (!turma) return [];
+  if (DEMO) return ordenar(demoList().filter((f) => f.turma === turma).map(({ estado, ...f }) => f));
+  const { fs, F } = await fb();
+  return ordenar((await F.getDocs(F.query(F.collection(fs, "folhas"), F.where("turma", "==", turma)))).docs.map(daBase));
 }
 
 export async function renomearFolha(id, aluno_nome) {
@@ -250,6 +261,52 @@ export async function ouvirProfessor(id, aoMudar) {
   });
 }
 
+// ---------- Vídeo do YouTube no Board ----------
+/** Professor: play, pause, ponto e legenda do vídeo. k = "página:link". */
+export async function marcarVideo(id, { k, estado, t, cc = "" }) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "video"),
+    { k: String(k), estado, t: Math.max(0, Math.round(Number(t || 0) * 10) / 10), cc: String(cc || "").slice(0, 10), em: F.serverTimestamp() });
+}
+export async function ouvirVideo(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "video"), (d) => {
+    const a = d.exists() ? d.data() : null;
+    aoMudar(a ? { k: a.k, estado: a.estado, t: Number(a.t) || 0, cc: a.cc, em: iso(a.em) || new Date().toISOString() } : null);
+  }, () => {});
+}
+
+// ---------- Trocar de Board durante a aula ----------
+/** Professor: passou deste Board para outro da mesma turma (a turma vai junto). */
+export async function irParaBoard(id, novo) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.setDoc(F.doc(fs, "folhas", id, "presenca", "aula"), { foiPara: novo, em: F.serverTimestamp() });
+}
+/** Professor: voltou para este Board; quem estiver nele fica nele. */
+export async function limparTroca(id) {
+  if (DEMO) return;
+  const { fs, F } = await fb();
+  await F.deleteDoc(F.doc(fs, "folhas", id, "presenca", "aula"));
+}
+/** O professor está com este Board aberto agora? */
+export async function professorEstaEm(id) {
+  if (DEMO) return false;
+  const { fs, F } = await fb();
+  const d = await F.getDoc(F.doc(fs, "folhas", id, "presenca", "professor"));
+  return d.exists() && !!d.data().ativo && Date.now() - new Date(iso(d.data().em) || 0).getTime() < 70000;
+}
+export async function ouvirTroca(id, aoMudar) {
+  if (DEMO) return () => {};
+  const { fs, F } = await fb();
+  return F.onSnapshot(F.doc(fs, "folhas", id, "presenca", "aula"), (d) => {
+    const a = d.exists() ? d.data() : null;
+    aoMudar(a?.foiPara ? { foiPara: a.foiPara, em: iso(a.em) || new Date().toISOString() } : null);
+  }, () => {});
+}
+
 /**
  * Conclui (trava para o aluno) ou reabre. liberado_ate = última página que o aluno pode ver
  * depois de concluído (null = todas). Reabrir libera todas de novo.
@@ -301,8 +358,7 @@ async function apagar(ids) {
     const [est, imgs] = await Promise.all([F.getDocs(F.collection(fs, "folhas", id, "estado")), F.getDocs(F.collection(fs, "folhas", id, "imagens"))]);
     const b = F.writeBatch(fs);
     [...est.docs, ...imgs.docs].forEach((d) => b.delete(d.ref));
-    b.delete(F.doc(fs, "folhas", id, "presenca", "aluno"));
-    b.delete(F.doc(fs, "folhas", id, "presenca", "professor"));
+    for (const quem of ["aluno", "professor", "video", "aula"]) b.delete(F.doc(fs, "folhas", id, "presenca", quem));
     b.delete(F.doc(fs, "folhas", id));
     await b.commit();
   }
@@ -325,4 +381,13 @@ export async function excluirFolhasDoMaterial(materialId) {
   const l = await folhasDoMaterial(materialId);
   await apagar(l.map((f) => f.id));
   return l.length;
+}
+
+/** Uma página saiu do Board original: quem via até ela passa a ver até a anterior (nAntes). */
+export async function ajustarLiberadas(folhas, n, nAntes) {
+  for (const f of folhas.filter((x) => x.liberado_ate === n)) {
+    if (DEMO) { const l = demoList(); Object.assign(l.find((x) => x.id === f.id) || {}, { liberado_ate: nAntes }); demoSave(l); continue; }
+    const { fs, F } = await fb();
+    await F.updateDoc(F.doc(fs, "folhas", f.id), { liberado_ate: nAntes, atualizado_em: F.serverTimestamp() });
+  }
 }

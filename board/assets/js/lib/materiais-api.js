@@ -5,7 +5,7 @@
 // "_____" viram campos de resposta. O PDF não é guardado em lugar nenhum.
 //
 // materiais/<id>:                 { dono, titulo, nivel, paginas, campos, capa, criado_em, atualizado_em }
-// materiais/<id>/paginas/<pNNN>: { n, img, w, h, campos: [{id,x,y,w,h}], links: [{x,y,w,h,url}] }
+// materiais/<id>/paginas/<pNNN>: { n, img, w, h, campos: [{id,x,y,w,h}], links: [{x,y,w,h,url}], ordem, branca }
 // Coordenadas dos campos e links são frações (0–1) da página: valem em qualquer tela.
 // ============================================================
 import { DEMO, store, DONO } from "./core.js";
@@ -241,7 +241,7 @@ export async function carregarMaterial(id) {
     const m = demoList().find((x) => x.id === id);
     if (!m) throw new Error("Board não encontrado.");
     const { paginasDados, ...meta } = m;
-    return { ...meta, paginasDados };
+    return { ...meta, paginasDados: ordenar(paginasDados) };
   }
   const { fs, F } = await fb();
   const d = await F.getDoc(F.doc(fs, "materiais", id));
@@ -251,11 +251,93 @@ export async function carregarMaterial(id) {
   // de novo quando o Board original muda (campos, links ou título).
   const chave = `${location.origin}/__board-paginas/${encodeURIComponent(id)}?v=${encodeURIComponent(meta.atualizado_em || meta.criado_em || "1")}`;
   const guardado = await lerGuardado(chave);
-  if (guardado && guardado.length === meta.paginas) return { ...meta, paginasDados: guardado };
+  if (guardado && guardado.length === meta.paginas) return { ...meta, paginasDados: ordenar(guardado) };
   const ps = await F.getDocs(F.collection(fs, "materiais", id, "paginas"));
-  const paginasDados = ps.docs.map((x) => x.data()).sort((a, b) => a.n - b.n);
+  const paginasDados = ordenar(ps.docs.map((x) => x.data()));
   guardar(chave, id, paginasDados);
   return { ...meta, paginasDados };
+}
+
+// ---------- Ordem das páginas e páginas em branco ----------
+// Cada página tem um n que nunca muda (as respostas das turmas ficam guardadas por ele).
+// A ordem em que aparecem vem de "ordem" (páginas acrescentadas depois entram no meio sem renumerar nada).
+const ordemDe = (p) => (typeof p.ordem === "number" ? p.ordem : p.n);
+function ordenar(l) { return [...l].sort((a, b) => ordemDe(a) - ordemDe(b) || a.n - b.n); }
+
+const BRANCA = { w: 1600, h: 900 }; // página em branco: retangular, como um slide (16:9)
+let imgBranca = "";
+function fundoBranco() {
+  if (imgBranca) return imgBranca;
+  const c = document.createElement("canvas"); c.width = BRANCA.w; c.height = BRANCA.h;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  return (imgBranca = c.toDataURL("image/jpeg", 0.8));
+}
+/** Página em branco nova (com o vídeo ocupando quase tudo, se vier um link). */
+export function paginaBranca(n, ordem, video = null) {
+  return { n, ordem, branca: true, img: fundoBranco(), w: BRANCA.w, h: BRANCA.h, campos: [],
+    links: video ? [{ x: 0.06, y: 0.07, w: 0.88, h: 0.86, url: video, t: "▶ Vídeo" }] : [] };
+}
+
+/**
+ * Acrescenta uma página em branco ao Board original.
+ * pos = lugar que ela vai ocupar, contando como aparece na tela (1 = primeira; null = no final). video = link do YouTube (página de vídeo).
+ * Devolve a página criada.
+ */
+export async function adicionarPaginaBranca(mat, { pos = null, video = null } = {}) {
+  const l = ordenar(mat.paginasDados);
+  const n = Math.max(0, ...l.map((p) => p.n)) + 1;
+  const i = pos == null ? l.length : Math.min(Math.max(pos, 1), l.length + 1) - 1;
+  const ant = l[i - 1], prox = l[i];
+  const ordem = !ant ? (prox ? ordemDe(prox) - 1 : 1) : !prox ? ordemDe(ant) + 1 : (ordemDe(ant) + ordemDe(prox)) / 2;
+  const pg = paginaBranca(n, ordem, video);
+  const total = l.length + 1;
+  if (DEMO) {
+    const dl = demoList(); const m = dl.find((x) => x.id === mat.id);
+    m.paginasDados.push(pg); m.paginas = total; m.atualizado_em = new Date().toISOString(); demoSave(dl);
+  } else {
+    const { fs, F } = await fb();
+    const b = F.writeBatch(fs);
+    b.set(F.doc(fs, "materiais", mat.id, "paginas", pid(n)), pg);
+    b.update(F.doc(fs, "materiais", mat.id), { paginas: total, atualizado_em: F.serverTimestamp() });
+    await b.commit();
+  }
+  return pg;
+}
+
+/** Tira uma página em branco do Board original (as do arquivo importado não saem). */
+export async function excluirPaginaBranca(mat, n) {
+  const pg = mat.paginasDados.find((p) => p.n === n);
+  if (!pg?.branca) throw new Error("Só dá para excluir páginas em branco.");
+  const total = mat.paginasDados.length - 1;
+  if (total < 1) throw new Error("O Board precisa de pelo menos uma página.");
+  const campos = mat.paginasDados.filter((p) => p.n !== n).reduce((s2, p) => s2 + (p.campos?.length || 0), 0);
+  if (DEMO) {
+    const dl = demoList(); const m = dl.find((x) => x.id === mat.id);
+    m.paginasDados = m.paginasDados.filter((p) => p.n !== n); m.paginas = total; m.campos = campos; return demoSave(dl);
+  }
+  const { fs, F } = await fb();
+  const b = F.writeBatch(fs);
+  b.delete(F.doc(fs, "materiais", mat.id, "paginas", pid(n)));
+  b.update(F.doc(fs, "materiais", mat.id), { paginas: total, campos, atualizado_em: F.serverTimestamp() });
+  await b.commit();
+}
+
+/** Board novo, sem arquivo: uma página em branco e uma capa com o título. Devolve { id, capa }. */
+export async function criarBoardEmBranco(titulo, { video = null } = {}) {
+  const c = document.createElement("canvas"); c.width = 480; c.height = 270;
+  const x = c.getContext("2d");
+  x.fillStyle = "#eaf2ff"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#0a5cff"; x.fillRect(0, c.height - 14, c.width, 14);
+  x.fillStyle = "#0b1b3a"; x.textAlign = "center"; x.textBaseline = "middle";
+  // título em até 3 linhas
+  x.font = "800 30px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const linhas = []; let atual = "";
+  for (const w of String(titulo).split(/\s+/)) { const t = atual ? `${atual} ${w}` : w; if (x.measureText(t).width > 420 && atual) { linhas.push(atual); atual = w; } else atual = t; }
+  if (atual) linhas.push(atual);
+  const ls = linhas.slice(0, 3);
+  ls.forEach((t, i) => x.fillText(t, c.width / 2, c.height / 2 + (i - (ls.length - 1) / 2) * 38 - 6));
+  const capa = c.toDataURL("image/jpeg", 0.8);
+  return { id: await salvarMaterial({ titulo, capa, paginas: [paginaBranca(1, 1, video)] }), capa };
 }
 
 export const CACHE_BOARDS = "board-paginas";

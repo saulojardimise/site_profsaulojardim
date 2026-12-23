@@ -264,16 +264,20 @@ service cloud.firestore {
         && texto(request.resource.data.titulo, 160)
         && request.resource.data.paginas is int && request.resource.data.paginas <= 300;
       allow update: if professor()
-        && soMudou(['titulo', 'nivel', 'campos', 'capa', 'atualizado_em'])
+        && soMudou(['titulo', 'nivel', 'paginas', 'campos', 'capa', 'atualizado_em'])
         && texto(request.resource.data.titulo, 160)
+        && request.resource.data.paginas is int && request.resource.data.paginas <= 300
         && texto(request.resource.data.capa, 400000);
       allow delete: if professor();
 
-      // uma página por documento: { n, img, w, h, campos, links }
+      // uma página por documento: { n, img, w, h, campos, links, ordem, branca }
+      // (ordem = lugar dela no Board; branca = acrescentada depois, sem vir do PDF)
       match /paginas/{pagina} {
         allow read: if logado();
         allow create, update: if professor()
-          && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links'])
+          && request.resource.data.keys().hasOnly(['n', 'img', 'w', 'h', 'campos', 'links', 'ordem', 'branca'])
+          && (!('ordem' in request.resource.data) || request.resource.data.ordem is number)
+          && (!('branca' in request.resource.data) || request.resource.data.branca is bool)
           && request.resource.data.img is string
           && request.resource.data.campos is list && request.resource.data.campos.size() <= 400
           && (!('links' in request.resource.data) || (request.resource.data.links is list && request.resource.data.links.size() <= 100));
@@ -321,6 +325,8 @@ service cloud.firestore {
 
       // presenca/aluno: em que página a turma está (o professor vê em tempo real)
       // presenca/professor: em que página o professor está; durante a aula a turma acompanha
+      // presenca/video: play, pausa e ponto do vídeo do YouTube (a turma acompanha)
+      // presenca/aula: o professor passou para outro Board da turma (a turma vai junto)
       match /presenca/{quem} {
         allow read: if daTurma();
         allow create, update: if (quem == 'aluno' && daTurma()
@@ -331,6 +337,17 @@ service cloud.firestore {
             && request.resource.data.pagina is int
             && request.resource.data.ativo is bool
             && request.resource.data.guiar is bool
+            && request.resource.data.em == request.time)
+          || (quem == 'video' && professor()
+            && request.resource.data.keys().hasOnly(['k', 'estado', 't', 'cc', 'em'])
+            && texto(request.resource.data.k, 20)
+            && request.resource.data.estado in ['play', 'pause', 'fechado']
+            && request.resource.data.t is number && request.resource.data.t >= 0
+            && texto(request.resource.data.cc, 10)
+            && request.resource.data.em == request.time)
+          || (quem == 'aula' && professor()
+            && request.resource.data.keys().hasOnly(['foiPara', 'em'])
+            && texto(request.resource.data.foiPara, 60)
             && request.resource.data.em == request.time);
         allow delete: if professor();
       }

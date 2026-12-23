@@ -51,6 +51,15 @@
       <button type="button" class="tool" data-tool="digitar" aria-pressed="true" title="Digitar nos campos">Aa</button>
       <button type="button" class="tool" data-tool="texto" aria-pressed="false" title="Texto livre: toque na página para escrever">T</button>
       <button type="button" class="tool" data-tool="caneta" aria-pressed="false" title="Caneta"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#edit"/></svg></button>
+      <span class="formas-wrap">
+        <button type="button" class="tool tool-formas" data-tool="forma" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" title="Formas: círculo, retângulo e triângulo (arraste na página)"><span class="forma-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="formas-menu" role="menu" aria-label="Escolha a forma" hidden>
+          <button type="button" role="menuitemradio" data-forma="circulo" title="Círculo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg><span>Círculo</span></button>
+          <button type="button" role="menuitemradio" data-forma="retangulo" title="Retângulo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg><span>Retângulo</span></button>
+          <button type="button" role="menuitemradio" data-forma="triangulo" title="Triângulo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 4.5 20.5 19h-17z"/></svg><span>Triângulo</span></button>
+          <small>Shift: forma perfeita</small>
+        </span>
+      </span>
       <span class="tam" role="group" aria-label="Tamanho da letra e do traço">
         <button type="button" class="tool tool-tam" id="menor" title="Menor (letra, traço, ✓ e ✗)"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 19L8.5 5h1L15 19M5.3 14h7.4M18 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <select class="tam-sel" id="tam-val" aria-label="Tamanho da letra" title="Tamanho da letra (clique para escolher)"></select>
@@ -62,11 +71,18 @@
       <button type="button" class="tool tool-errado" data-tool="errado" aria-pressed="false" title="Marcar errado (✗)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
       <button type="button" class="tool" id="btn-img" title="Colar imagem (Ctrl+V) ou escolher do aparelho" hidden><svg aria-hidden="true"><use href="assets/icons/sprite.svg#image"/></svg></button>
       <input type="file" id="img-file" accept="image/*" hidden>
-      <span class="cores" id="cores" hidden></span>
+      <span class="cores-wrap">
+        <button type="button" class="tool tool-cor" aria-haspopup="menu" aria-expanded="false" title="Cor"><span class="cor-atual"></span><i class="forma-caret" aria-hidden="true"></i></button>
+        <span class="cores" id="cores" role="menu" aria-label="Cores" hidden></span>
+      </span>
       <span class="tool-sep"></span>
       <button type="button" class="tool" id="undo" title="Desfazer">↶</button>
       <button type="button" class="tool" id="limpar" title="Limpar esta página"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#trash"/></svg></button>
       <span class="tool-sep"></span>
+      <span class="troca-wrap" id="troca" hidden>
+        <button type="button" class="tool tool-troca" id="btn-troca" aria-haspopup="menu" aria-expanded="false" title="Trocar de Board (a turma vai junto)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="troca-menu" id="troca-menu" role="menu" aria-label="Boards desta turma" hidden></span>
+      </span>
       <button type="button" class="tool so-normal" id="btn-tela" title="Apresentar em tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <span class="apres-nav" role="group" aria-label="Páginas">
         <button type="button" class="tool" id="pg-ant" title="Página anterior (←)"><svg aria-hidden="true"><use href="assets/icons/sprite.svg#back"/></svg></button>
